@@ -4,10 +4,11 @@ const router = express.Router();
 const { DEMO_MODE, pool } = require('../lib/db');
 const { demoLeaderboard } = require('../lib/demo-data');
 
+const log = require('../lib/log');
 // Leaderboard API - Get most active users
 router.get('/api/leaderboard', async (req, res) => {
     try {
-        console.log('📊 [LEADERBOARD] Fetching most active users');
+        log.debug('📊 [LEADERBOARD] Fetching most active users');
 
         if (DEMO_MODE) {
             return res.json({ users: demoLeaderboard.users, cumulativeStats: demoLeaderboard.cumulativeStats });
@@ -49,8 +50,8 @@ router.get('/api/leaderboard', async (req, res) => {
             FROM presents
         `);
 
-        console.log(`✅ [LEADERBOARD] Found ${users.length} active users`);
-        console.log(`📊 [LEADERBOARD] Cumulative stats:`, cumulativeStats[0]);
+        log.debug(`✅ [LEADERBOARD] Found ${users.length} active users`);
+        log.debug(`📊 [LEADERBOARD] Cumulative stats:`, cumulativeStats[0]);
 
         res.json({ 
             users: users,

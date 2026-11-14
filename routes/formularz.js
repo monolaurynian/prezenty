@@ -11,9 +11,10 @@ const { createNotification } = require('../lib/notifications');
 const { getLeaderboardLeader, notifyLeaderboardChange } = require('../lib/leaderboard');
 const { demoData } = require('../lib/demo-data');
 
+const log = require('../lib/log');
 // Formularz API - Get all recipients (no authentication required)
 router.get('/api/formularz/recipients', async (req, res) => {
-    console.log('[GET /api/formularz/recipients] Fetching recipients');
+    log.debug('[GET /api/formularz/recipients] Fetching recipients');
 
     if (DEMO_MODE) {
         // Demo mode - return demo recipients
@@ -24,7 +25,7 @@ router.get('/api/formularz/recipients', async (req, res) => {
 
     try {
         const [rows] = await pool.execute('SELECT id, name FROM recipients ORDER BY name');
-        console.log('[Formularz] Found', rows.length, 'recipients');
+        log.debug('[Formularz] Found', rows.length, 'recipients');
         res.json({ recipients: rows });
     } catch (err) {
         console.error('[Formularz] Database error:', err);
@@ -40,7 +41,7 @@ async function ensureCreatedByNullable() {
     try {
         await pool.execute('ALTER TABLE presents MODIFY created_by INT NULL DEFAULT NULL');
         createdByNullableEnsured = true;
-        console.log('✅ [SCHEMA] presents.created_by is now nullable');
+        log.debug('✅ [SCHEMA] presents.created_by is now nullable');
     } catch (err) {
         console.error('⚠️ [SCHEMA] Could not make created_by nullable:', err.message);
         throw err;
@@ -51,7 +52,7 @@ async function ensureCreatedByNullable() {
 router.post('/api/formularz/present', async (req, res) => {
     const { recipientName, presentTitle, presentComments } = req.body;
 
-    console.log('[POST /api/formularz/present] Incoming request:', { recipientName, presentTitle });
+    log.debug('[POST /api/formularz/present] Incoming request:', { recipientName, presentTitle });
 
     if (!recipientName || !presentTitle) {
         return badRequest(res, 'Imię i nazwa prezentu są wymagane');
@@ -59,7 +60,7 @@ router.post('/api/formularz/present', async (req, res) => {
 
     if (DEMO_MODE) {
         // Demo mode - simulate adding present
-        console.log('Demo mode: present added via formularz');
+        log.debug('Demo mode: present added via formularz');
         res.json({ success: true });
         return;
     }
@@ -69,19 +70,19 @@ router.post('/api/formularz/present', async (req, res) => {
         let recipientId;
         let createdByUserId = null;
 
-        console.log('[Formularz] Looking for recipient:', recipientName.trim());
+        log.debug('[Formularz] Looking for recipient:', recipientName.trim());
         const [recipientRows] = await pool.execute('SELECT id, identified_by FROM recipients WHERE name = ?', [recipientName.trim()]);
 
         if (recipientRows.length > 0) {
             recipientId = recipientRows[0].id;
             createdByUserId = recipientRows[0].identified_by; // Use the identified user's ID
-            console.log('[Formularz] Using existing recipient:', recipientId, 'identified_by:', createdByUserId);
+            log.debug('[Formularz] Using existing recipient:', recipientId, 'identified_by:', createdByUserId);
         } else {
             // Create new recipient
-            console.log('[Formularz] Creating new recipient:', recipientName.trim());
+            log.debug('[Formularz] Creating new recipient:', recipientName.trim());
             const [result] = await pool.execute('INSERT INTO recipients (name) VALUES (?)', [recipientName.trim()]);
             recipientId = result.insertId;
-            console.log('[Formularz] Created new recipient:', recipientId);
+            log.debug('[Formularz] Created new recipient:', recipientId);
         }
 
         // Add present for this recipient.
@@ -94,7 +95,7 @@ router.post('/api/formularz/present', async (req, res) => {
         const sessionUserId = (req.session && req.session.userId) ? req.session.userId : null;
         const effectiveCreatedBy = createdByUserId || sessionUserId || null;
 
-        console.log('[Formularz] Adding present:', { title: presentTitle.trim(), recipientId, comments: presentComments, createdBy: effectiveCreatedBy });
+        log.debug('[Formularz] Adding present:', { title: presentTitle.trim(), recipientId, comments: presentComments, createdBy: effectiveCreatedBy });
 
         // Snapshot the leaderboard leader before the change
         const prevLeader = await getLeaderboardLeader().catch(() => null);
@@ -116,13 +117,13 @@ router.post('/api/formularz/present', async (req, res) => {
             presentId = presentResult.insertId;
         }
 
-        console.log('[Formularz] Present added successfully:', presentId);
+        log.debug('[Formularz] Present added successfully:', presentId);
 
         // Clear cache
         try {
             clearCombinedDataCache();
             cache.invalidatePresents();
-            console.log('[Formularz] Cache cleared successfully');
+            log.debug('[Formularz] Cache cleared successfully');
         } catch (cacheErr) {
             console.error('[Formularz] Cache clear error (non-fatal):', cacheErr);
             // Continue anyway - cache errors shouldn't fail the request
@@ -168,7 +169,7 @@ router.post('/api/formularz/present', async (req, res) => {
                 presentTitle: presentTitle.trim(),
                 recipientName: notificationRecipientName
             }, req.session && req.session.userId ? req.session.username : null, { html: false });
-            console.log(`📢 [FORMULARZ] Triggering notification for new present: "${presentTitle.trim()}" (ID: ${presentId})`);
+            log.debug(`📢 [FORMULARZ] Triggering notification for new present: "${presentTitle.trim()}" (ID: ${presentId})`);
 
             sendNotificationToUsers(notificationActorId, notificationTitle, notificationBody, {
                 presentId: presentId,
@@ -202,7 +203,7 @@ router.post('/api/formularz/present', async (req, res) => {
 router.get('/api/formularz/my-presents', requireAuth, async (req, res) => {
     const userId = req.session.userId;
 
-    console.log('[GET /api/formularz/my-presents] Request from user:', userId);
+    log.debug('[GET /api/formularz/my-presents] Request from user:', userId);
 
     if (DEMO_MODE) {
         // Demo mode - return demo presents
@@ -216,13 +217,13 @@ router.get('/api/formularz/my-presents', requireAuth, async (req, res) => {
 
         if (recipientRows.length === 0) {
             // User hasn't identified themselves yet
-            console.log('[Formularz] User not identified yet');
+            log.debug('[Formularz] User not identified yet');
             res.json({ presents: [] });
             return;
         }
 
         const recipientId = recipientRows[0].id;
-        console.log('[Formularz] User identified as recipient:', recipientId);
+        log.debug('[Formularz] User identified as recipient:', recipientId);
 
         // Get all presents for this recipient
         const [presents] = await pool.execute(
@@ -230,9 +231,9 @@ router.get('/api/formularz/my-presents', requireAuth, async (req, res) => {
             [recipientId]
         );
 
-        console.log('[Formularz] Found', presents.length, 'presents for recipient', recipientId);
+        log.debug('[Formularz] Found', presents.length, 'presents for recipient', recipientId);
         if (presents.length > 0) {
-            console.log('[Formularz] Sample present:', presents[0]);
+            log.debug('[Formularz] Sample present:', presents[0]);
         }
         res.json({ presents });
     } catch (err) {

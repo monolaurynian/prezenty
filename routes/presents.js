@@ -14,9 +14,10 @@ const { createNotification } = require('../lib/notifications');
 const { getLeaderboardLeader, notifyLeaderboardChange, getActivityLeader, notifyActivityLeaderChange } = require('../lib/leaderboard');
 const { demoData } = require('../lib/demo-data');
 
+const log = require('../lib/log');
 // Presents API
 router.get('/api/presents', requireAuth, async (req, res) => {
-    console.log('Getting presents for user:', req.session.userId);
+    log.debug('Getting presents for user:', req.session.userId);
     const userId = req.session.userId;
 
     if (DEMO_MODE) {
@@ -29,7 +30,7 @@ router.get('/api/presents', requireAuth, async (req, res) => {
                 reserved_by_username: present.reserved_by ? 'demo' : null
             };
         });
-        console.log('Demo presents loaded:', presents.length, 'presents');
+        log.debug('Demo presents loaded:', presents.length, 'presents');
         res.json({
             identified: false,
             presents: presents
@@ -53,7 +54,7 @@ router.get('/api/presents', requireAuth, async (req, res) => {
             `, [identifiedRecipient.id]);
 
             const progress = rows[0] || { total_presents: 0, checked_presents: 0, unchecked_presents: 0 };
-            console.log('Progress for identified user:', progress);
+            log.debug('Progress for identified user:', progress);
 
             res.json({
                 identified: true,
@@ -67,9 +68,9 @@ router.get('/api/presents', requireAuth, async (req, res) => {
         } else {
             // User is not identified - show all presents normally
             const presents = await getAllPresents();
-            console.log('Presents loaded successfully:', presents.length, 'presents');
+            log.debug('Presents loaded successfully:', presents.length, 'presents');
             if (presents.length > 0) {
-                console.log('Sample present data:', presents[0]);
+                log.debug('Sample present data:', presents[0]);
             }
             res.json({
                 identified: false,
@@ -84,7 +85,7 @@ router.get('/api/presents', requireAuth, async (req, res) => {
 
 // Get all presents without identification logic (for recipients view)
 router.get('/api/presents/all', requireAuth, async (req, res) => {
-    console.log('Getting all presents for recipients view');
+    log.debug('Getting all presents for recipients view');
 
     if (DEMO_MODE) {
         // Demo mode - return demo presents with recipient names
@@ -96,16 +97,16 @@ router.get('/api/presents/all', requireAuth, async (req, res) => {
                 reserved_by_username: present.reserved_by ? 'demo' : null
             };
         });
-        console.log('Demo presents loaded:', presents.length, 'presents');
+        log.debug('Demo presents loaded:', presents.length, 'presents');
         res.json(presents);
         return;
     }
 
     try {
         const presents = await getAllPresents();
-        console.log('All presents loaded successfully:', presents.length, 'presents');
+        log.debug('All presents loaded successfully:', presents.length, 'presents');
         if (presents.length > 0) {
-            console.log('Sample present data:', presents[0]);
+            log.debug('Sample present data:', presents[0]);
         }
         res.json(presents);
     } catch (err) {
@@ -115,13 +116,13 @@ router.get('/api/presents/all', requireAuth, async (req, res) => {
 });
 
 router.get('/api/recipients-with-presents', requireAuth, async (req, res) => {
-    console.log('Getting recipients with presents for user:', req.session.userId);
+    log.debug('Getting recipients with presents for user:', req.session.userId);
 
     // Check cache first
     const cacheKey = 'combined-data';
     const cached = combinedDataCache.get(cacheKey);
     if (cached && (Date.now() - cached.timestamp) < COMBINED_CACHE_TTL) {
-        console.log('Returning cached combined data');
+        log.debug('Returning cached combined data');
         return res.json({ ...cached.data, recipients: withPresence(cached.data.recipients) });
     }
 
@@ -141,7 +142,7 @@ router.get('/api/recipients-with-presents', requireAuth, async (req, res) => {
             };
         });
 
-        console.log('Demo data loaded:', recipients.length, 'recipients,', presents.length, 'presents');
+        log.debug('Demo data loaded:', recipients.length, 'recipients,', presents.length, 'presents');
         const result = { recipients, presents };
         combinedDataCache.set(cacheKey, { data: result, timestamp: Date.now() });
         res.json(result);
@@ -183,7 +184,7 @@ router.get('/api/recipients-with-presents', requireAuth, async (req, res) => {
 
         const presents = presentsResult[0];
 
-        console.log('Combined data loaded successfully:', recipients.length, 'recipients,', presents.length, 'presents');
+        log.debug('Combined data loaded successfully:', recipients.length, 'recipients,', presents.length, 'presents');
         const result = { recipients, presents };
 
         // Cache the result
@@ -265,7 +266,7 @@ router.post('/api/presents', requireAuth, async (req, res) => {
             created_at: new Date()
         };
         demoData.presents.push(newPresent);
-        console.log('Demo present added:', newPresent);
+        log.debug('Demo present added:', newPresent);
         res.json({ id: newId, title: title.trim(), recipient_id, comments });
         return;
     }
@@ -314,7 +315,7 @@ router.post('/api/presents', requireAuth, async (req, res) => {
             presentTitle: title.trim(),
             recipientName: recipient_id ? recipientName : null
         }, req.session.username, { html: false });
-        console.log(`📢 [PRESENT] Triggering notification for new present: "${title.trim()}" (ID: ${result.insertId})`);
+        log.debug(`📢 [PRESENT] Triggering notification for new present: "${title.trim()}" (ID: ${result.insertId})`);
 
         // Send notification asynchronously without blocking the response
         sendNotificationToUsers(userId, notificationTitle, notificationBody, {
@@ -353,23 +354,23 @@ router.put('/api/presents/:id/check', requireAuth, async (req, res) => {
     const { id } = req.params;
     const { is_checked } = req.body;
 
-    console.log('Check present request:', { id, is_checked, userId: req.session.userId });
+    log.debug('Check present request:', { id, is_checked, userId: req.session.userId });
 
     if (DEMO_MODE) {
         // Demo mode - simulate checking present
         const present = demoData.presents.find(p => p.id == id);
 
         if (!present) {
-            console.log('No present found with id:', id);
+            log.debug('No present found with id:', id);
             return notFound(res, 'Prezent nie został znaleziony');
         }
 
-        console.log('Present found in demo mode:', present);
+        log.debug('Present found in demo mode:', present);
 
         // Update the present in demo data
         present.is_checked = is_checked;
 
-        console.log('Present check status updated successfully in demo mode:', {
+        log.debug('Present check status updated successfully in demo mode:', {
             id,
             newStatus: is_checked
         });
@@ -384,11 +385,11 @@ router.put('/api/presents/:id/check', requireAuth, async (req, res) => {
         const present = rows[0];
 
         if (!present) {
-            console.log('No present found with id:', id);
+            log.debug('No present found with id:', id);
             return notFound(res, 'Prezent nie został znaleziony');
         }
 
-        console.log('Present found:', present);
+        log.debug('Present found:', present);
 
         // Get present details for notification
         const [presentDetails] = await pool.execute(`
@@ -419,7 +420,7 @@ router.put('/api/presents/:id/check', requireAuth, async (req, res) => {
         // Activity leader may have changed - notify (non-blocking)
         if (present.is_checked !== is_checked) notifyActivityLeaderChange(prevActivity, req.session.userId);
 
-        console.log('Present check status updated successfully:', {
+        log.debug('Present check status updated successfully:', {
             id,
             oldStatus: present.is_checked,
             newStatus: is_checked,
@@ -438,7 +439,7 @@ router.put('/api/presents/:id', requireAuth, async (req, res) => {
     const { id } = req.params;
     const { title, recipient_id, comments } = req.body;
 
-    console.log('[PUT /api/presents/:id] Updating present:', { id, title, recipient_id, comments });
+    log.debug('[PUT /api/presents/:id] Updating present:', { id, title, recipient_id, comments });
 
     if (!title || title.trim() === '') {
         return badRequest(res, 'Nazwa prezentu jest wymagana');
@@ -457,13 +458,13 @@ router.put('/api/presents/:id', requireAuth, async (req, res) => {
         present.recipient_id = recipient_id || null;
         present.comments = comments || null;
 
-        console.log('Present updated successfully in demo mode:', id);
+        log.debug('Present updated successfully in demo mode:', id);
         res.json({ success: true });
         return;
     }
 
     try {
-        console.log('[PUT] Before UPDATE - values:', { title: title.trim(), recipient_id: recipient_id || null, comments: comments || null, id });
+        log.debug('[PUT] Before UPDATE - values:', { title: title.trim(), recipient_id: recipient_id || null, comments: comments || null, id });
 
         const [result] = await pool.execute(
             'UPDATE presents SET title = ?, recipient_id = ?, comments = ? WHERE id = ?',
@@ -474,7 +475,7 @@ router.put('/api/presents/:id', requireAuth, async (req, res) => {
             return notFound(res, 'Prezent nie został znaleziony');
         }
 
-        console.log('[PUT] Present updated successfully:', id, 'with recipient_id:', recipient_id || null);
+        log.debug('[PUT] Present updated successfully:', id, 'with recipient_id:', recipient_id || null);
         res.json({ success: true });
     } catch (err) {
         console.error('Database error updating present:', err);
@@ -496,7 +497,7 @@ router.delete('/api/presents/:id', requireAuth, async (req, res) => {
 
         // Remove the present from demo data
         demoData.presents.splice(presentIndex, 1);
-        console.log('Present deleted successfully in demo mode:', id);
+        log.debug('Present deleted successfully in demo mode:', id);
         res.json({ success: true });
         return;
     }
@@ -597,25 +598,25 @@ router.post('/api/presents/:id/reserve', requireAuth, async (req, res) => {
     const { id } = req.params;
     const userId = req.session.userId;
 
-    console.log('Reserve present request:', { id, userId });
+    log.debug('Reserve present request:', { id, userId });
 
     if (DEMO_MODE) {
         // Demo mode - simulate reservation
         const present = demoData.presents.find(p => p.id == id);
 
         if (!present) {
-            console.log('No present found with id:', id);
+            log.debug('No present found with id:', id);
             return notFound(res, 'Prezent nie został znaleziony');
         }
 
         if (present.reserved_by) {
-            console.log('Present already reserved by user:', present.reserved_by);
+            log.debug('Present already reserved by user:', present.reserved_by);
             return conflict(res, 'Prezent jest już zarezerwowany');
         }
 
         // Reserve the present in demo data
         present.reserved_by = userId;
-        console.log('Present reserved successfully in demo mode:', { id, userId });
+        log.debug('Present reserved successfully in demo mode:', { id, userId });
         res.json({ success: true });
         return;
     }
@@ -626,12 +627,12 @@ router.post('/api/presents/:id/reserve', requireAuth, async (req, res) => {
         const present = rows[0];
 
         if (!present) {
-            console.log('No present found with id:', id);
+            log.debug('No present found with id:', id);
             return notFound(res, 'Prezent nie został znaleziony');
         }
 
         if (present.reserved_by) {
-            console.log('Present already reserved by user:', present.reserved_by);
+            log.debug('Present already reserved by user:', present.reserved_by);
             return conflict(res, 'Prezent jest już zarezerwowany');
         }
 
@@ -670,7 +671,7 @@ router.post('/api/presents/:id/reserve', requireAuth, async (req, res) => {
             username: req.session.username
         });
 
-        console.log('Present reserved successfully:', { id, userId, changes: result.affectedRows });
+        log.debug('Present reserved successfully:', { id, userId, changes: result.affectedRows });
         res.json({ success: true });
     } catch (err) {
         console.error('Database error reserving present:', err);
@@ -689,30 +690,30 @@ lateRouter.delete('/api/presents/:id/reserve', requireAuth, async (req, res) => 
     const { id } = req.params;
     const userId = req.session.userId;
 
-    console.log('Cancel reservation request:', { id, userId });
+    log.debug('Cancel reservation request:', { id, userId });
 
     if (DEMO_MODE) {
         // Demo mode - simulate cancel reservation
         const present = demoData.presents.find(p => p.id == id);
 
         if (!present) {
-            console.log('No present found with id:', id);
+            log.debug('No present found with id:', id);
             return notFound(res, 'Prezent nie został znaleziony');
         }
 
         if (!present.reserved_by) {
-            console.log('Present is not reserved');
+            log.debug('Present is not reserved');
             return conflict(res, 'Prezent nie jest zarezerwowany');
         }
 
         if (present.reserved_by !== userId) {
-            console.log('Present reserved by different user:', present.reserved_by);
+            log.debug('Present reserved by different user:', present.reserved_by);
             return forbidden(res, 'Nie możesz anulować rezerwacji innej osoby');
         }
 
         // Cancel the reservation in demo data
         present.reserved_by = null;
-        console.log('Reservation canceled successfully in demo mode:', { id, userId });
+        log.debug('Reservation canceled successfully in demo mode:', { id, userId });
         res.json({ success: true });
         return;
     }
@@ -723,17 +724,17 @@ lateRouter.delete('/api/presents/:id/reserve', requireAuth, async (req, res) => 
         const present = rows[0];
 
         if (!present) {
-            console.log('No present found with id:', id);
+            log.debug('No present found with id:', id);
             return notFound(res, 'Prezent nie został znaleziony');
         }
 
         if (!present.reserved_by) {
-            console.log('Present is not reserved');
+            log.debug('Present is not reserved');
             return conflict(res, 'Prezent nie jest zarezerwowany');
         }
 
         if (present.reserved_by !== userId) {
-            console.log('Present reserved by different user:', present.reserved_by);
+            log.debug('Present reserved by different user:', present.reserved_by);
             return forbidden(res, 'Nie możesz anulować rezerwacji innej osoby');
         }
 
@@ -765,7 +766,7 @@ lateRouter.delete('/api/presents/:id/reserve', requireAuth, async (req, res) => 
         // Activity leader may have changed - notify (non-blocking)
         notifyActivityLeaderChange(prevActivity, userId);
 
-        console.log('Reservation canceled successfully:', { id, userId, changes: result.affectedRows });
+        log.debug('Reservation canceled successfully:', { id, userId, changes: result.affectedRows });
         res.json({ success: true });
     } catch (err) {
         console.error('Database error canceling reservation:', err);

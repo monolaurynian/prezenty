@@ -2,23 +2,24 @@
 const express = require('express');
 const router = express.Router();
 const path = require('path');
+const log = require('../lib/log');
 const ROOT_DIR = path.join(__dirname, '..');
 
 router.get('/', (req, res) => {
-    console.log('========================================');
-    console.log('ROOT ROUTE HIT!');
-    console.log('Root route accessed - Session:', {
+    log.debug('========================================');
+    log.debug('ROOT ROUTE HIT!');
+    log.debug('Root route accessed - Session:', {
         userId: req.session.userId,
         username: req.session.username
     });
-    console.log('========================================');
+    log.debug('========================================');
     
     // If user is authenticated, show home (homepage/dashboard)
     if (req.session.userId) {
-        console.log('User authenticated, serving home.html');
+        log.debug('User authenticated, serving home.html');
         res.sendFile(path.join(ROOT_DIR, 'public', 'home.html'));
     } else {
-        console.log('User not authenticated, serving index.html (login)');
+        log.debug('User not authenticated, serving index.html (login)');
         res.sendFile(path.join(ROOT_DIR, 'public', 'index.html'));
     }
 });

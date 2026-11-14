@@ -7,17 +7,18 @@ const { handleDbError, notFound, conflict, badRequest } = require('../lib/http-e
 const { requireAuth } = require('../lib/auth');
 const { cache, clearCombinedDataCache } = require('../lib/cache');
 
+const log = require('../lib/log');
 // API Routes
 
 // Login
 router.post('/api/login', async (req, res) => {
-    console.log('Login request received:', { username: req.body.username, hasPassword: !!req.body.password });
+    log.debug('Login request received:', { username: req.body.username, hasPassword: !!req.body.password });
     const { username, password } = req.body;
 
     if (DEMO_MODE) {
         // Demo mode - accept any login
         if (username && password) {
-            console.log('Demo login successful for user:', username);
+            log.debug('Demo login successful for user:', username);
             req.session.userId = 1;
             req.session.username = username;
             
@@ -27,7 +28,7 @@ router.post('/api/login', async (req, res) => {
                     console.error('Session save error:', err);
                     return res.status(500).json({ error: 'Błąd zapisu sesji' });
                 }
-                console.log('Session saved successfully:', {
+                log.debug('Session saved successfully:', {
                     userId: req.session.userId,
                     username: req.session.username
                 });
@@ -44,15 +45,15 @@ router.post('/api/login', async (req, res) => {
         const user = rows[0];
 
         if (!user || !bcrypt.compareSync(password, user.password)) {
-            console.log('Login failed: invalid credentials for user:', username);
+            log.debug('Login failed: invalid credentials for user:', username);
             return res.status(401).json({ error: 'Nieprawidłowa nazwa użytkownika lub hasło' });
         }
 
-        console.log('Login successful for user:', username);
+        log.debug('Login successful for user:', username);
         req.session.userId = user.id;
         req.session.username = user.username;
 
-        console.log('Session created:', { userId: req.session.userId, username: req.session.username });
+        log.debug('Session created:', { userId: req.session.userId, username: req.session.username });
 
         // Save session explicitly
         req.session.save((err) => {
@@ -60,7 +61,7 @@ router.post('/api/login', async (req, res) => {
                 console.error('Session save error:', err);
                 return res.status(500).json({ error: 'Błąd zapisu sesji' });
             }
-            console.log('Session saved successfully:', {
+            log.debug('Session saved successfully:', {
                 userId: req.session.userId,
                 username: req.session.username
             });
@@ -105,7 +106,7 @@ router.put('/api/account/username', requireAuth, async (req, res) => {
         req.session.username = trimmed;
         clearCombinedDataCache();
 
-        console.log(`✏️ [ACCOUNT] User ${userId} renamed to "${trimmed}"`);
+        log.debug(`✏️ [ACCOUNT] User ${userId} renamed to "${trimmed}"`);
         res.json({ success: true, username: trimmed });
     } catch (err) {
         return handleDbError(err, res, 'Błąd podczas zmiany nazwy użytkownika');
@@ -132,7 +133,7 @@ router.delete('/api/account', requireAuth, async (req, res) => {
             return res.status(401).json({ error: 'Nieprawidłowe hasło' });
         }
 
-        console.log(`🗑️ [ACCOUNT] Deleting account ${userId} (${rows[0].username})`);
+        log.debug(`🗑️ [ACCOUNT] Deleting account ${userId} (${rows[0].username})`);
 
         // Detach family data instead of destroying it
         await pool.execute('UPDATE recipients SET identified_by = NULL WHERE identified_by = ?', [userId]);
@@ -164,7 +165,7 @@ router.delete('/api/account', requireAuth, async (req, res) => {
         cache.invalidatePresents();
 
         req.session.destroy(() => {});
-        console.log(`✅ [ACCOUNT] Account ${userId} deleted`);
+        log.debug(`✅ [ACCOUNT] Account ${userId} deleted`);
         res.json({ success: true });
     } catch (err) {
         return handleDbError(err, res, 'Błąd podczas usuwania konta');
@@ -179,15 +180,15 @@ router.post('/api/logout', (req, res) => {
 
 // Check auth status
 router.get('/api/auth', (req, res) => {
-    console.log('Auth check - Full session details:', {
+    log.debug('Auth check - Full session details:', {
         userId: req.session.userId,
         username: req.session.username
     });
     if (req.session.userId) {
-        console.log('Auth check: User IS authenticated');
+        log.debug('Auth check: User IS authenticated');
         res.json({ authenticated: true, user: { id: req.session.userId, username: req.session.username } });
     } else {
-        console.log('Auth check: User NOT authenticated');
+        log.debug('Auth check: User NOT authenticated');
         res.json({ authenticated: false });
     }
 });
@@ -198,47 +199,47 @@ const lateRouter = express.Router();
 
 // Registration API
 lateRouter.post('/api/register', async (req, res) => {
-    console.log('Registration request received:', { username: req.body.username, hasPassword: !!req.body.password });
+    log.debug('Registration request received:', { username: req.body.username, hasPassword: !!req.body.password });
     const { username, password } = req.body;
 
     if (!username || !password) {
-        console.log('Registration failed: missing username or password');
+        log.debug('Registration failed: missing username or password');
         return badRequest(res, 'Wymagane jest podanie nazwy użytkownika i hasła');
     }
 
     if (DEMO_MODE) {
         // Demo mode - simulate registration
-        console.log('Demo mode registration for:', username);
+        log.debug('Demo mode registration for:', username);
 
         // In demo mode, just log them in as the demo user
         req.session.userId = 1;
         req.session.username = username;
 
-        console.log('Demo registration successful:', { userId: 1, username: username });
+        log.debug('Demo registration successful:', { userId: 1, username: username });
         res.json({ success: true, user: { id: 1, username: username } });
         return;
     }
 
     try {
-        console.log('Checking if username exists:', username);
+        log.debug('Checking if username exists:', username);
         const [rows] = await pool.execute('SELECT id FROM users WHERE username = ?', [username]);
 
         if (rows.length > 0) {
-            console.log('Registration failed: username already exists:', username);
+            log.debug('Registration failed: username already exists:', username);
             return conflict(res, 'Nazwa użytkownika jest już zajęta');
         }
 
-        console.log('Creating new user:', username);
+        log.debug('Creating new user:', username);
         const hashedPassword = bcrypt.hashSync(password, 10);
         const [result] = await pool.execute('INSERT INTO users (username, password) VALUES (?, ?)', [username, hashedPassword]);
 
-        console.log('User created successfully:', { id: result.insertId, username: username });
+        log.debug('User created successfully:', { id: result.insertId, username: username });
 
         // Automatycznie loguj użytkownika po rejestracji
         req.session.userId = result.insertId;
         req.session.username = username;
 
-        console.log('Session created:', { userId: req.session.userId, username: req.session.username });
+        log.debug('Session created:', { userId: req.session.userId, username: req.session.username });
 
         res.json({ success: true, user: { id: result.insertId, username: username } });
     } catch (err) {

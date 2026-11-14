@@ -19,6 +19,7 @@ const { sendNotificationToUsers } = require('../lib/push');
 const { gifConfig } = require('../lib/gif');
 const { gifPreviewText } = require('../public/gif-message');
 
+const log = require('../lib/log');
 // Whether GIFs are on and what the browser needs to use the provider.
 // KLIPY and GIPHY both require their calls to come from the user's browser,
 // so the (public-by-design) key is handed to signed-in users here. Nothing
@@ -329,7 +330,7 @@ router.delete('/api/wiadomosci/threads/:id', requireAuth, async (req, res) => {
         }
 
         await pool.execute('DELETE FROM anon_threads WHERE id = ?', [thread.id]);
-        console.log(`🗑️ [WIADOMOSCI] Thread ${thread.id} deleted by user ${userId}`);
+        log.debug(`🗑️ [WIADOMOSCI] Thread ${thread.id} deleted by user ${userId}`);
         res.json({ success: true });
     } catch (err) {
         return handleDbError(err, res, 'Błąd podczas usuwania rozmowy');
@@ -415,7 +416,7 @@ router.post('/api/wiadomosci/messages/:messageId/reactions', requireAuth, async 
         if (!thread || !demoIsParticipant(thread, userId)) return forbidden(res, 'To nie Twoja rozmowa');
 
         const action = demoReactionToggle(messageId, userId, emoji);
-        console.log(`💜 [WIADOMOSCI] Reaction ${action} on message ${messageId}`);
+        log.debug(`💜 [WIADOMOSCI] Reaction ${action} on message ${messageId}`);
         return res.json({
             success: true,
             action,
@@ -465,7 +466,7 @@ router.post('/api/wiadomosci/messages/:messageId/reactions', requireAuth, async 
         `, [userId, messageId]);
 
         // Identity-free log line: no user id, no emoji->user pairing
-        console.log(`💜 [WIADOMOSCI] Reaction ${action} on message ${messageId}`);
+        log.debug(`💜 [WIADOMOSCI] Reaction ${action} on message ${messageId}`);
         res.json({
             success: true,
             action,
@@ -632,7 +633,7 @@ router.post('/api/wiadomosci/group/messages/:messageId/reactions', requireAuth, 
         `, [userId, messageId]);
 
         // Identity-free log line: no user id, no emoji->user pairing
-        console.log(`💜 [WIADOMOSCI] Group reaction ${action} on message ${messageId}`);
+        log.debug(`💜 [WIADOMOSCI] Group reaction ${action} on message ${messageId}`);
         res.json({
             success: true,
             action,

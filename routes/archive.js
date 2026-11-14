@@ -7,6 +7,7 @@ const { requireAuth } = require('../lib/auth');
 const { cache, clearCombinedDataCache } = require('../lib/cache');
 const { getUserIdentification } = require('../lib/queries');
 
+const log = require('../lib/log');
 // ===== Archive: move a finished year's presents out of the main table =====
 
 async function ensureArchiveTable() {
@@ -78,7 +79,7 @@ router.post('/api/archive/run', requireAuth, async (req, res) => {
             clearCombinedDataCache();
         } catch (e) { /* cache errors are non-fatal */ }
 
-        console.log(`🗄️ [ARCHIVE] User ${req.session.username} archived year ${archiveYear}: ` +
+        log.debug(`🗄️ [ARCHIVE] User ${req.session.username} archived year ${archiveYear}: ` +
             `${copied.affectedRows} presents moved, ${clearedNotifications.affectedRows} notifications cleared`);
 
         res.json({
