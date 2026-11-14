@@ -764,3 +764,11 @@
             }
         }
     
+
+        /* "Wyślij anonimową wiadomość" in the photo preview: its icon came out
+           dark grey (a global icon colour), unlike the white one on the home page */
+        #profilePreviewMessageLink,
+        #profilePreviewMessageLink i {
+            color: #ffffff !important;
+            text-shadow: none !important;
+        }

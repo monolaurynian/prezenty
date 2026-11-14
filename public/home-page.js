@@ -137,7 +137,7 @@
                     <div class="home-recipient-card" style="margin-bottom: 20px; background: rgba(255,255,255,0.72); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); border: 1px solid rgba(255,255,255,0.55); border-radius: 20px; padding: 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.13);">
                         <h5 style="color: #2d3748; font-weight: 600; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                             ${homeAvatarWithPresence(avatarHTML, recipient)}
-                            ${escapeHtml(recipient.name)}
+                            <button type="button" class="home-name-link" data-person-id="${Number(recipient.id)}" title="Pokaż wszystkie prezenty tej osoby">${escapeHtml(recipient.name)}</button>
                             <span style="background: rgba(0,0,0,0.07); color: #4a5568; padding: 3px 10px; border-radius: 10px; font-size: 12px; font-weight: 500;">
                                 ${plCount(recipientPresents.length, 'prezent', 'prezenty', 'prezentów')}
                             </span>
@@ -297,7 +297,7 @@
                     <div class="home-recipient-card" style="margin-bottom: 20px; background: rgba(255,255,255,0.72); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); border: 1px solid rgba(255,255,255,0.55); border-radius: 20px; padding: 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.13);">
                         <h5 style="color: #2d3748; font-weight: 600; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                             ${homeAvatarWithPresence(avatarHTML, recipient)}
-                            ${escapeHtml(recipient.name)}
+                            <button type="button" class="home-name-link" data-person-id="${Number(recipient.id)}" title="Pokaż wszystkie prezenty tej osoby">${escapeHtml(recipient.name)}</button>
                             <span style="background: rgba(0,0,0,0.07); color: #4a5568; padding: 3px 10px; border-radius: 10px; font-size: 12px; font-weight: 500;">
                                 ${plCount(recipientPresents.length, 'prezent', 'prezenty', 'prezentów')}
                             </span>
@@ -352,6 +352,7 @@
             loadAvailablePresentsWithData(d.presents, d.recipients, d.identificationStatus);
             loadMyReservationsWithData(d.presents, d.recipients, d.identificationStatus);
             loadBoughtPresentsWithData(d.presents, d.recipients, d.identificationStatus);
+            renderPersonPresents();
         }
 
         function optimisticUpdatePresent(presentId, changes) {
@@ -557,6 +558,88 @@
             }
         }
 
+        // ===== All presents of one person (click their name) =====
+        // Opens a list of EVERY present of that person, whatever bucket it is in
+        // above, with its status. Who reserved or bought somebody else's present
+        // is never shown ("Zarezerwowany", "Kupiony"); your own are marked as such.
+        // Your own list is never opened (it is a surprise). The list is drawn from
+        // window._homeData, so it follows reservations made from the modal or from
+        // the lists (rerenderHomeSections calls renderPersonPresents).
+        let personModalId = null;
+
+        const PERSON_STATUS = {
+            'available':      { label: 'Dostępny',                   color: '#ffcc00', order: 0 },
+            'reserved-mine':  { label: 'Zarezerwowany przez Ciebie', color: '#FF9800', order: 1 },
+            'bought-mine':    { label: 'Kupiony przez Ciebie',       color: '#4CAF50', order: 2 },
+            'reserved-other': { label: 'Zarezerwowany',              color: '#9e9e9e', order: 3 },
+            'bought-other':   { label: 'Kupiony',                    color: '#9e9e9e', order: 4 }
+        };
+
+        function personPresentStatus(present, userId) {
+            if (Number(present.reserved_by) === userId) return present.is_checked ? 'bought-mine' : 'reserved-mine';
+            if (present.is_checked) return 'bought-other';
+            return present.reserved_by ? 'reserved-other' : 'available';
+        }
+
+        function renderPersonPresents() {
+            const d = window._homeData;
+            const modal = document.getElementById('personPresentsModal');
+            if (personModalId === null || !d || !modal) return;
+            const recipient = (d.recipients || []).find(r => Number(r.id) === personModalId);
+            if (!recipient) return;
+            const userId = Number((d.identificationStatus && d.identificationStatus.userId) || window._currentUserId);
+
+            document.getElementById('personPresentsModalLabel').textContent = recipient.name;
+            const rows = (d.presents || [])
+                .filter(p => Number(p.recipient_id) === personModalId)
+                .map(p => ({ present: p, status: personPresentStatus(p, userId) }))
+                .sort((a, b) => PERSON_STATUS[a.status].order - PERSON_STATUS[b.status].order);
+
+            const body = document.getElementById('personPresentsBody');
+            if (rows.length === 0) {
+                body.innerHTML = '<p class="text-muted text-center my-4">Ta osoba nie ma jeszcze żadnych prezentów.</p>';
+                return;
+            }
+            const count = '<p class="person-presents-count">' + plCount(rows.length, 'prezent', 'prezenty', 'prezentów') + '</p>';
+            body.innerHTML = count + '<div class="person-presents-list">' + rows.map(({ present, status }) => {
+                const info = PERSON_STATUS[status];
+                return `
+                    <div class="home-present-row" data-status="${status}" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px; background: rgba(248,249,250,0.7); border-radius: 10px; border-left: 4px solid ${info.color};">
+                        <div class="home-present-main" style="flex: 1; min-width: 0;">
+                            <div class="home-present-title" style="font-weight: 500; color: #2d3748; margin-bottom: 4px;">${makeLinksClickable(escapeHtml(present.title))}</div>
+                            ${present.comments ? `<div class="home-present-comments" style="font-size: 13px; color: #718096;">${makeLinksClickable(escapeHtml(present.comments))}</div>` : ''}
+                            <span class="person-present-status">${info.label}</span>
+                        </div>
+                        ${status === 'available' ? `
+                        <div class="home-present-actions" style="flex-shrink: 0;">
+                            <button class="btn btn-sm btn-reserve" onclick="reservePresent(event, ${Number(present.id)})" style="white-space: nowrap; padding: 6px 16px; font-size: 13px;">
+                                <i class="fas fa-bookmark me-1"></i>Zarezerwuj
+                            </button>
+                        </div>` : ''}
+                    </div>`;
+            }).join('') + '</div>';
+        }
+
+        function openPersonPresents(recipientId) {
+            const d = window._homeData;
+            const modal = document.getElementById('personPresentsModal');
+            if (!d || !modal) return;
+            const recipient = (d.recipients || []).find(r => Number(r.id) === Number(recipientId));
+            if (!recipient) return;
+            const userId = Number((d.identificationStatus && d.identificationStatus.userId) || window._currentUserId);
+            if (recipient.identified_by && Number(recipient.identified_by) === userId) return;   // never your own list
+            personModalId = Number(recipient.id);
+            renderPersonPresents();
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        }
+
+        document.addEventListener('click', function (e) {
+            const link = e.target.closest && e.target.closest('.home-name-link');
+            if (link) openPersonPresents(Number(link.dataset.personId));
+        });
+        document.addEventListener('hidden.bs.modal', function (e) {
+            if (e.target && e.target.id === 'personPresentsModal') personModalId = null;
+        });
         function markAsBought(presentId) {
             // Optimistic: moves instantly from "Moje rezerwacje" to "Kupione"
             const prev = optimisticUpdatePresent(presentId, { is_checked: true });

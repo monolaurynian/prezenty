@@ -138,7 +138,33 @@
             white-space: nowrap;
         }
 
-        @media (max-width: 480px) {
+        /* A person's name in a card heading is a button: it opens the list of
+           all their presents (home-page.js, openPersonPresents) */
+        .home-name-link {
+            background: none;
+            border: 0;
+            padding: 0;
+            margin: 0;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+            text-decoration: underline dotted;
+            text-underline-offset: 4px;
+        }
+        .home-name-link:hover { text-decoration-style: solid; }
+        .home-name-link:focus-visible { outline: 2px solid #1E88E5; outline-offset: 2px; border-radius: 4px; }
+        .person-presents-count { margin: 0 0 10px; color: #4a5568; font-size: 13px; }
+        .person-presents-list { display: flex; flex-direction: column; gap: 10px; }
+        .person-present-status {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 2px 10px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.07);
+            color: #2d3748;
+            font-size: 12px;
+        }        @media (max-width: 480px) {
             /* Less nested horizontal padding so the text gets the width */
             .stats-container {
                 padding: 16px 12px;

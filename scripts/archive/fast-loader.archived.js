@@ -1,3 +1,16 @@
+// ARCHIVED (obsolete) - not loaded by any page. Kept for reference only.
+//
+// Archived because nothing used it any more:
+//  - its own data cache (localStorage app_data_cache) was never read: the pages
+//    use the persistent cache in public/recipients-sync.js, and
+//    recipients-startup.js even deletes the app_data_cache keys at start-up;
+//  - nothing called window.fastLoader.load / reload;
+//  - nothing on the pages uses img[data-src], so its lazy loading did nothing;
+//  - what still ran was a rel=prefetch of two API endpoints (a duplicate request
+//    on every page load that the page's own fetch could not reuse) and a
+//    MutationObserver on <body> that rescanned the page after every DOM change.
+// Removed from home.html and recipients.html (see "Client data caches" in
+// public/recipients-sync.js).
 // Fast loading system for instant page loads
 // Shows cached data immediately, then updates in background
 

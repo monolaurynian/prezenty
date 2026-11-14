@@ -1,3 +1,15 @@
+// ===== Client data caches (who holds what) =====
+// 1. window._dataCache / _dataCacheTimestamp   in memory, this page only (60 s)
+// 2. localStorage "recipientsCache"            saveToPersistentCache below, 5 min
+//    - lets a page paint instantly on a return visit, then refresh
+//    - holds STABLE fields only (names, ids, presents, who reserved what)
+// 3. the server's own cache (lib/cache.js, 30 s) in front of the database
+// Anything that changes by the minute must NOT go in 1 or 2: it would be shown
+// stale as if it were true. Who is online is the example (a list drawn from the
+// cache once showed everybody as offline): it comes from /api/recipients on its
+// own, see refreshPresenceDots in recipients-list.js.
+// The service worker never caches /api/ and the old fast-loader.js (a fourth,
+// unused cache) is archived in scripts/archive/.
 // Persistent cache functions
 function saveToPersistentCache(data) {
     try {
