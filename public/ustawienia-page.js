@@ -303,13 +303,97 @@
                         ? '<p class="mb-0" style="font-size:14px;"><i class="fas fa-check-circle me-1" style="color:#43A047;"></i>Powiadomienia są włączone i zarejestrowane na tym urządzeniu.</p>'
                         : '<p class="mb-2" style="font-size:14px;"><i class="fas fa-triangle-exclamation me-1" style="color:#EF6C00;"></i>Zgoda jest udzielona, ale rejestracja powiadomień nie powiodła się.</p>' +
                           '<button class="btn btn-light btn-sm fw-semibold" style="color:#212529;" onclick="updateNotifSection()"><i class="fas fa-rotate-right me-1"></i>Spróbuj ponownie</button>';
+                    loadDevices();
                 });
             } else if (Notification.permission === 'denied') {
                 content.innerHTML = '<p class="mb-0" style="font-size:14px;"><i class="fas fa-bell-slash me-1"></i>Powiadomienia są zablokowane. Zmień to w ustawieniach przeglądarki.</p>';
             }
             // 'default' - leave the enable button as-is
+            if (Notification.permission !== 'granted') loadDevices();
         }
 
+        // ===== Your devices (push) =====
+        // Everything here comes from /api/notifications/devices and is drawn with
+        // textContent: a friendly name and a date, never the endpoint itself.
+        function loadDevices() {
+            const box = document.getElementById('notifDevices');
+            if (!box) return;
+            fetch('/api/notifications/devices', { credentials: 'same-origin' })
+                .then(r => (r.ok ? r.json() : null))
+                .then(data => { if (data && Array.isArray(data.devices)) renderDevices(box, data.devices); })
+                .catch(() => { /* the list is a convenience: the page works without it */ });
+        }
+
+        function renderDevices(box, devices) {
+            box.textContent = '';
+            if (devices.length === 0) return;
+            const title = document.createElement('div');
+            title.className = 'device-title';
+            title.textContent = 'Twoje urządzenia z powiadomieniami (' + devices.length + ')';
+            box.appendChild(title);
+            const current = devices.find(d => d.current);
+            devices.forEach(device => {
+                const row = document.createElement('div');
+                row.className = 'device-row';
+                const info = document.createElement('div');
+                info.className = 'device-info';
+                const name = document.createElement('span');
+                name.className = 'device-name';
+                name.textContent = device.label;
+                info.appendChild(name);
+                if (device.current) {
+                    const badge = document.createElement('span');
+                    badge.className = 'device-badge';
+                    badge.textContent = 'to urządzenie';
+                    info.appendChild(badge);
+                }
+                if (device.registeredAt) {
+                    const when = document.createElement('span');
+                    when.className = 'device-when';
+                    when.textContent = 'dodano ' + new Date(device.registeredAt).toLocaleDateString('pl-PL');
+                    info.appendChild(when);
+                }
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'btn btn-light btn-sm device-remove';
+                remove.textContent = 'Usuń';
+                remove.setAttribute('aria-label', 'Usuń urządzenie: ' + device.label);
+                remove.addEventListener('click', () => removeDevice(device, false));
+                row.appendChild(info);
+                row.appendChild(remove);
+                box.appendChild(row);
+            });
+            if (current && devices.length > 1) {
+                const others = document.createElement('button');
+                others.type = 'button';
+                others.className = 'btn btn-light btn-sm fw-semibold device-others';
+                others.textContent = 'Usuń pozostałe urządzenia';
+                others.addEventListener('click', () => removeDevice(current, true));
+                box.appendChild(others);
+            }
+        }
+
+        function removeDevice(device, allOthers) {
+            const question = allOthers
+                ? 'Usunąć wszystkie pozostałe urządzenia? Tylko to urządzenie będzie dostawać powiadomienia.'
+                : (device.current
+                    ? 'Usunąć to urządzenie? Przestanie dostawać powiadomienia, dopóki nie włączysz ich ponownie.'
+                    : 'Usunąć to urządzenie z powiadomień?');
+            if (!window.confirm(question)) return;
+            fetch('/api/notifications/devices/' + encodeURIComponent(device.id) + (allOthers ? '?others=1' : ''), {
+                method: 'DELETE', credentials: 'same-origin'
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.success) {
+                        showToast('Zapisano', 'success');
+                        loadDevices();
+                    } else {
+                        showToast((data && data.error) || 'Nie udało się usunąć', 'error');
+                    }
+                })
+                .catch(() => showToast('Nie udało się usunąć', 'error'));
+        }
         function enableNotifications() {
             Notification.requestPermission().then(permission => {
                 if (permission === 'granted') {

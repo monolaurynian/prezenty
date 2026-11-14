@@ -43,3 +43,28 @@
         .toast-container { z-index: 9999; }
         #successToast, #errorToast, #successToast *, #errorToast * { text-shadow: none; }
     
+
+        /* "Twoje urządzenia z powiadomieniami" (ustawienia-page.js, renderDevices) */
+        .device-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+        .device-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 0;
+            border-top: 1px solid rgba(0, 0, 0, 0.12);
+            font-size: 14px;
+        }
+        .device-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+        .device-name { font-weight: 600; }
+        .device-when { opacity: 0.85; font-size: 13px; }
+        .device-badge {
+            padding: 1px 8px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.85);
+            color: #2d3748;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .device-remove, .device-others { min-height: 44px; color: #212529; }
+        .device-others { margin-top: 8px; }

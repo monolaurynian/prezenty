@@ -10,22 +10,24 @@ const { sendNotificationToUsers, pushServiceHost } = require('../lib/push');
 const { ensureNotificationsTable } = require('../lib/notifications');
 const { demoNotifications } = require('../lib/demo-data');
 
+const log = require('../lib/log');
+const { describeDevices } = require('../lib/push-devices');
 // Notification subscription endpoint
 router.post('/api/notifications/subscribe', requireAuth, async (req, res) => {
     const userId = req.session.userId;
     const subscription = req.body;
 
-    console.log('📝 Notification subscription request:', { userId, hasSubscription: !!subscription });
+    log.debug('📝 Notification subscription request:', { userId, hasSubscription: !!subscription });
 
     if (!webpush) {
-        console.log('⚠️ Web-push not available - cannot save subscription');
+        log.debug('⚠️ Web-push not available - cannot save subscription');
         return res.status(503).json({
             error: 'Web-push module not available on server'
         });
     }
 
     if (DEMO_MODE) {
-        console.log('Demo mode - notification subscription saved:', { userId, hasEndpoint: !!(subscription && subscription.endpoint) });
+        log.debug('Demo mode - notification subscription saved:', { userId, hasEndpoint: !!(subscription && subscription.endpoint) });
         res.json({ success: true });
         return;
     }
@@ -45,7 +47,7 @@ router.post('/api/notifications/subscribe', requireAuth, async (req, res) => {
         `);
 
         // Save subscription
-        console.log(`💾 [SUBSCRIPTION] Saving subscription for user ${userId}:`, {
+        log.debug(`💾 [SUBSCRIPTION] Saving subscription for user ${userId}:`, {
             pushService: pushServiceHost(subscription.endpoint),
             hasKeys: !!(subscription.keys && subscription.keys.p256dh && subscription.keys.auth)
         });
@@ -89,7 +91,7 @@ router.post('/api/notifications/subscribe', requireAuth, async (req, res) => {
         const [totalResult] = await pool.execute('SELECT COUNT(*) as count FROM push_subscriptions');
         const totalSubscriptions = totalResult[0].count;
 
-        console.log(`✅ [SUBSCRIPTION] Subscription saved successfully for user ${userId}. User has ${userSubscriptionCount} subscription(s). Total system subscriptions: ${totalSubscriptions}`);
+        log.debug(`✅ [SUBSCRIPTION] Subscription saved successfully for user ${userId}. User has ${userSubscriptionCount} subscription(s). Total system subscriptions: ${totalSubscriptions}`);
 
         res.json({
             success: true,
@@ -103,6 +105,40 @@ router.post('/api/notifications/subscribe', requireAuth, async (req, res) => {
 });
 
 // Get VAPID public key endpoint
+// The signed-in person's own push devices (Ustawienia > Powiadomienia).
+// Only a friendly name and a date are returned, never the endpoint.
+router.get('/api/notifications/devices', requireAuth, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (DEMO_MODE) return res.json({ devices: [] });
+    try {
+        const [rows] = await pool.execute(
+            'SELECT id, endpoint, created_at FROM push_subscriptions WHERE user_id = ?',
+            [req.session.userId]
+        );
+        res.json({ devices: describeDevices(rows, req.session.pushEndpoint) });
+    } catch (err) {
+        console.error('[DEVICES] list failed:', err.message);
+        res.status(500).json({ error: 'Nie udało się pobrać urządzeń' });
+    }
+});
+
+// Remove one of your devices (or, with ?others=1 on the current one's id, every
+// OTHER device and keep this one). Always limited to the caller's own rows.
+router.delete('/api/notifications/devices/:id', requireAuth, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Nieprawidłowe urządzenie' });
+    if (DEMO_MODE) return res.json({ success: true, removed: 0 });
+    try {
+        const userId = req.session.userId;
+        const [result] = req.query.others === '1'
+            ? await pool.execute('DELETE FROM push_subscriptions WHERE user_id = ? AND id != ?', [userId, id])
+            : await pool.execute('DELETE FROM push_subscriptions WHERE user_id = ? AND id = ?', [userId, id]);
+        res.json({ success: true, removed: result.affectedRows });
+    } catch (err) {
+        console.error('[DEVICES] remove failed:', err.message);
+        res.status(500).json({ error: 'Nie udało się usunąć urządzenia' });
+    }
+});
 router.get('/api/vapid-public-key', (req, res) => {
     res.json({
         publicKey: VAPID_PUBLIC_KEY,
@@ -120,7 +156,7 @@ function debugOnly(req, res, next) {
 router.get('/api/notifications/debug', requireAuth, async (req, res) => {
     try {
         const userId = req.session.userId;
-        console.log('🔍 [DEBUG] Notification debug request from user:', userId);
+        log.debug('🔍 [DEBUG] Notification debug request from user:', userId);
 
         const debugInfo = {
             webPushAvailable: !!webpush,
@@ -154,7 +190,7 @@ router.get('/api/notifications/debug', requireAuth, async (req, res) => {
         );
         debugInfo.totalSubscriptionsAllUsers = totalSubResult[0].count;
 
-        console.log('🔍 [DEBUG] Debug info:', debugInfo);
+        log.debug('🔍 [DEBUG] Debug info:', debugInfo);
         res.json(debugInfo);
     } catch (error) {
         console.error('❌ [DEBUG] Error getting debug info:', error);
@@ -171,7 +207,7 @@ app.get('/api/notifications', requireAuth, async (req, res) => {
         const limit = parseInt(req.query.limit) || 5;
         const offset = parseInt(req.query.offset) || 0;
 
-        console.log(`📋 [NOTIFICATIONS] Fetching notifications for user ${userId} (limit: ${limit}, offset: ${offset})`);
+        log.debug(`📋 [NOTIFICATIONS] Fetching notifications for user ${userId} (limit: ${limit}, offset: ${offset})`);
 
         if (DEMO_MODE) {
             return res.json({ notifications: [], unreadCount: 0, hasMore: false });
@@ -228,7 +264,7 @@ app.get('/api/notifications', requireAuth, async (req, res) => {
         );
         const unreadCount = countResult[0].count;
 
-        console.log(`✅ [NOTIFICATIONS] Returning ${parsedNotifications.length} notifications (${unreadCount} unread)`);
+        log.debug(`✅ [NOTIFICATIONS] Returning ${parsedNotifications.length} notifications (${unreadCount} unread)`);
 
         res.json({
             notifications: parsedNotifications,
@@ -258,7 +294,7 @@ app.get('/api/notifications/unread-count', requireAuth, async (req, res) => {
         );
 
         const count = result[0].count;
-        console.log(`📊 [NOTIFICATIONS] Unread count for user ${userId}: ${count}`);
+        log.debug(`📊 [NOTIFICATIONS] Unread count for user ${userId}: ${count}`);
 
         res.json({ count: count });
     } catch (error) {
@@ -273,7 +309,7 @@ app.post('/api/notifications/:id/read', requireAuth, async (req, res) => {
         const userId = req.session.userId;
         const notificationId = req.params.id;
 
-        console.log(`✓ [NOTIFICATIONS] Marking notification ${notificationId} as read for user ${userId}`);
+        log.debug(`✓ [NOTIFICATIONS] Marking notification ${notificationId} as read for user ${userId}`);
 
         if (DEMO_MODE) {
             return res.json({ success: true, unreadCount: 0 });
@@ -294,7 +330,7 @@ app.post('/api/notifications/:id/read', requireAuth, async (req, res) => {
         );
 
         const unreadCount = result[0].count;
-        console.log(`✅ [NOTIFICATIONS] Notification marked as read. New unread count: ${unreadCount}`);
+        log.debug(`✅ [NOTIFICATIONS] Notification marked as read. New unread count: ${unreadCount}`);
 
         res.json({ success: true, unreadCount: unreadCount });
     } catch (error) {
@@ -310,7 +346,7 @@ router.post('/api/notifications/read-all', requireAuth, async (req, res) => {
     try {
         const userId = req.session.userId;
 
-        console.log(`✓✓ [NOTIFICATIONS] Marking all notifications as read for user ${userId}`);
+        log.debug(`✓✓ [NOTIFICATIONS] Marking all notifications as read for user ${userId}`);
 
         if (DEMO_MODE) {
             demoNotifications.forEach(n => { n.is_read = true; });
@@ -324,7 +360,7 @@ router.post('/api/notifications/read-all', requireAuth, async (req, res) => {
             [userId]
         );
 
-        console.log(`✅ [NOTIFICATIONS] All notifications marked as read for user ${userId}`);
+        log.debug(`✅ [NOTIFICATIONS] All notifications marked as read for user ${userId}`);
 
         res.json({ success: true });
     } catch (error) {
@@ -339,7 +375,7 @@ router.post('/api/test-notification', debugOnly, requireAuth, async (req, res) =
         const userId = req.session.userId;
         const includeCurrentUser = req.body.includeCurrentUser || false;
 
-        console.log('🧪 [TEST] Testing notification for user:', userId, 'includeCurrentUser:', includeCurrentUser);
+        log.debug('🧪 [TEST] Testing notification for user:', userId, 'includeCurrentUser:', includeCurrentUser);
 
         if (!webpush) {
             return res.status(503).json({
@@ -368,7 +404,7 @@ router.get('/api/notifications', requireAuth, async (req, res) => {
         const limit = parseInt(req.query.limit) || 5;
         const offset = parseInt(req.query.offset) || 0;
 
-        console.log(`📬 [NOTIFICATIONS] Fetching notifications for user ${userId} (limit: ${limit}, offset: ${offset})`);
+        log.debug(`📬 [NOTIFICATIONS] Fetching notifications for user ${userId} (limit: ${limit}, offset: ${offset})`);
 
         if (DEMO_MODE) {
             // Same limit/offset/hasMore semantics as the production path.
@@ -433,7 +469,7 @@ router.get('/api/notifications', requireAuth, async (req, res) => {
         );
         const unreadCount = countResult[0].count;
 
-        console.log(`✅ [NOTIFICATIONS] Returning ${parsedNotifications.length} notifications, ${unreadCount} unread`);
+        log.debug(`✅ [NOTIFICATIONS] Returning ${parsedNotifications.length} notifications, ${unreadCount} unread`);
 
         res.json({
             notifications: parsedNotifications,
@@ -462,7 +498,7 @@ router.get('/api/notifications/unread-count', requireAuth, async (req, res) => {
         );
 
         const count = result[0].count;
-        console.log(`📊 [NOTIFICATIONS] User ${userId} has ${count} unread notification(s)`);
+        log.debug(`📊 [NOTIFICATIONS] User ${userId} has ${count} unread notification(s)`);
 
         res.json({ count: count });
     } catch (err) {
@@ -476,7 +512,7 @@ router.post('/api/notifications/:id/read', requireAuth, async (req, res) => {
         const userId = req.session.userId;
         const notificationId = req.params.id;
 
-        console.log(`✓ [NOTIFICATIONS] Marking notification ${notificationId} as read for user ${userId}`);
+        log.debug(`✓ [NOTIFICATIONS] Marking notification ${notificationId} as read for user ${userId}`);
 
         if (DEMO_MODE) {
             const row = demoNotifications.find(n => Number(n.id) === Number(notificationId));
@@ -502,7 +538,7 @@ router.post('/api/notifications/:id/read', requireAuth, async (req, res) => {
         );
 
         const unreadCount = result[0].count;
-        console.log(`✅ [NOTIFICATIONS] Notification marked as read. User has ${unreadCount} unread notification(s)`);
+        log.debug(`✅ [NOTIFICATIONS] Notification marked as read. User has ${unreadCount} unread notification(s)`);
 
         res.json({ success: true, unreadCount: unreadCount });
     } catch (err) {
