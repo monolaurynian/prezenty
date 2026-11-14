@@ -9,6 +9,7 @@ images and traces are produced only when something fails.
 ```powershell
 npm install          # once - node_modules is not committed
 npm test             # the whole suite, headless
+npm run test:quick    # the fast subset (about a minute or two): run it before every commit
 npm run test:e2e     # same thing
 npm run test:e2e -- chat-reactions        # one spec
 npm run test:e2e -- composer              # the five composer-* specs
@@ -39,6 +40,7 @@ The browser is the **Edge already installed on the machine**
 One line each, alphabetical. All live in `tests/e2e/`.
 
 - `a11y` - a11y smoke over `PAGES`; holds 10 of the 11 fixmes
+- `deploy-page` - the `/deploy` page and `lib/deploy-status.js` (quick)
 - `chat-emoji-picker`
 - `chat-reactions`
 - `composer-dock` - dock hide-on-scroll, entering add mode from a hidden dock,
@@ -50,8 +52,12 @@ One line each, alphabetical. All live in `tests/e2e/`.
 - `edit-sheet` - holds the 11th fixme
 - `escaping`
 - `helpers` - self-test of the detectors
+- `leaderboard-notifications` - who is told when a ranking changes (quick)
 - `no-horizontal-overflow` - `PAGES` x `VIEWPORTS`
 - `pluralization`
+- `presence-dots` - online / recent / offline dots, cache vs refresh (quick)
+- `push-subscriptions` - which devices get a push (quick)
+- `repo-hygiene` - no BOMs, LF in VM scripts (quick)
 - `smoke` - harness check, keeps its own page list
 - `wrapping`
 - `xss-usernames`

@@ -12,6 +12,7 @@
     "build:css:check": "node scripts/build-css.js --report",
     "test": "npm run test:e2e",
     "test:e2e": "playwright test",
+    "test:quick": "playwright test smoke repo-hygiene push-subscriptions leaderboard-notifications presence-dots deploy-page escaping pluralization helpers nowosci personal-link",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report tests/.report",

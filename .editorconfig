@@ -1,0 +1,12 @@
+# Editor settings (https://editorconfig.org). Files are plain UTF-8 WITHOUT a
+# byte-order mark: a BOM in a script or page shows up as a stray first
+# character and as a whole-file change in git.
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+
+# Run on the Linux VM: LF only (see .gitattributes)
+[*.sh]
+end_of_line = lf
