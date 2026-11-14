@@ -466,10 +466,15 @@ function presenceDot(recipient) {
 }
 
 // The dot's markup. Always rendered (hidden while unknown) so that
-// updatePresenceDots can fill it in when fresh data arrives.
-function presenceDotHTML(recipient) {
+// updatePresenceDots can fill it in when fresh data arrives. options.size,
+// options.inset and options.border (px) fit it to a bigger or smaller avatar;
+// the defaults are the recipients page's.
+function presenceDotHTML(recipient, options) {
+    const size = (options && options.size) || 16;
+    const inset = options && options.inset !== undefined ? options.inset : 6;
+    const border = (options && options.border) || 2.5;
     const dot = presenceDot(recipient);
-    return `<span class="presence-dot" data-presence-id="${Number(recipient.id)}" role="img" aria-label="${dot ? dot.title : ''}" title="${dot ? dot.title : ''}" style="position: absolute; bottom: 6px; right: 6px; width: 16px; height: 16px; border-radius: 50%; background: ${dot ? dot.color : 'transparent'}; display: ${dot ? 'block' : 'none'}; border: 2.5px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.25);"></span>`;
+    return `<span class="presence-dot" data-presence-id="${Number(recipient.id)}" role="img" aria-label="${dot ? dot.title : ''}" title="${dot ? dot.title : ''}" style="position: absolute; bottom: ${inset}px; right: ${inset}px; width: ${size}px; height: ${size}px; border-radius: 50%; background: ${dot ? dot.color : 'transparent'}; display: ${dot ? 'block' : 'none'}; border: ${border}px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.25);"></span>`;
 }
 
 // Paint the dots that are already on the page from fresh recipient data,

@@ -63,6 +63,42 @@ test.describe('presence dots', () => {
         await expect(dot).toHaveAttribute('title', 'Ostatnia aktywność w ciągu godziny');
     });
 
+    test('home page: people with an account get a dot on their avatar, the layout does not move', async ({ page }) => {
+        const recipients = [
+            { id: 7, name: 'Ala Online', identified_by: 5, identified_by_username: 'ala', profile_picture: null, online: true, presence: 'online' },
+            { id: 8, name: 'Bob Bez Konta', identified_by: null, identified_by_username: null, profile_picture: null, online: false, presence: 'offline' }
+        ];
+        const presents = [7, 8].map((recipientId, index) => ({
+            id: 900 + index, title: 'Prezent ' + recipientId, recipient_id: recipientId, comments: null,
+            is_checked: 0, reserved_by: null, created_by: 1, recipient_name: recipients[index].name, reserved_by_username: null
+        }));
+        await page.route('**/api/recipients-with-presents', route => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ recipients, presents })
+        }));
+        await page.goto('/');
+        await expect(page.locator('#availablePresentsList .home-recipient-card')).toHaveCount(2);
+
+        const cards = page.locator('#availablePresentsList .home-recipient-card');
+        // Ala has an account: a green dot, on the avatar's corner
+        const dot = cards.nth(0).locator('.presence-dot');
+        await expect(dot).toHaveCount(1);
+        expect(await dot.evaluate(el => getComputedStyle(el).display)).toBe('block');
+        expect(await dot.evaluate(el => el.style.background)).toContain('rgb(76, 175, 80)');
+        await expect(dot).toHaveAttribute('title', 'Online');
+        // Bob has none: nothing to show
+        await expect(cards.nth(1).locator('.presence-dot')).toHaveCount(0);
+
+        // The avatar is still 40x40 and the name starts at the same place with or without a dot
+        const geometry = await page.evaluate(() => [...document.querySelectorAll('#availablePresentsList .home-recipient-card h5')].map(h5 => {
+            const avatar = h5.querySelector('.home-avatar, [data-preview-recipient]');
+            const box = avatar.getBoundingClientRect();
+            const heading = h5.getBoundingClientRect();
+            return { w: Math.round(box.width), h: Math.round(box.height), left: Math.round(box.left - heading.left) };
+        }));
+        expect(geometry[0]).toEqual(geometry[1]);
+        expect(geometry[0]).toMatchObject({ w: 40, h: 40 });
+    });
+
     test('updatePresenceDots recolours dots in place and leaves unknown ones alone', async ({ page }) => {
         await openPage(page, { path: '/recipients', name: 'recipients', ready: '.present-name' });
         const result = await page.evaluate(() => {

@@ -5,6 +5,15 @@
             return emojis[index];
         }
 
+        // The 40px avatar in a card heading, with the online dot for people who have
+        // an account (presenceDotHTML / updatePresenceDots: recipients-list.js, which
+        // also refreshes the dots once a minute). The dot goes AFTER the picture and
+        // its fallback, because the picture's onerror shows its next sibling.
+        function homeAvatarWithPresence(avatarHTML, recipient) {
+            if (!recipient.identified_by || typeof presenceDotHTML !== 'function') return avatarHTML;
+            return `<span class="home-avatar" style="position: relative; display: inline-flex; flex-shrink: 0;">${avatarHTML}${presenceDotHTML(recipient, { size: 12, inset: 0, border: 2 })}</span>`;
+        }
+
         async function loadStats() {
             try {
                 const response = await fetch('/api/leaderboard');
@@ -127,7 +136,7 @@
                 html += `
                     <div class="home-recipient-card" style="margin-bottom: 20px; background: rgba(255,255,255,0.72); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); border: 1px solid rgba(255,255,255,0.55); border-radius: 20px; padding: 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.13);">
                         <h5 style="color: #2d3748; font-weight: 600; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            ${avatarHTML}
+                            ${homeAvatarWithPresence(avatarHTML, recipient)}
                             ${escapeHtml(recipient.name)}
                             <span style="background: rgba(0,0,0,0.07); color: #4a5568; padding: 3px 10px; border-radius: 10px; font-size: 12px; font-weight: 500;">
                                 ${plCount(recipientPresents.length, 'prezent', 'prezenty', 'prezentów')}
@@ -287,7 +296,7 @@
                 html += `
                     <div class="home-recipient-card" style="margin-bottom: 20px; background: rgba(255,255,255,0.72); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); border: 1px solid rgba(255,255,255,0.55); border-radius: 20px; padding: 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.13);">
                         <h5 style="color: #2d3748; font-weight: 600; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            ${avatarHTML}
+                            ${homeAvatarWithPresence(avatarHTML, recipient)}
                             ${escapeHtml(recipient.name)}
                             <span style="background: rgba(0,0,0,0.07); color: #4a5568; padding: 3px 10px; border-radius: 10px; font-size: 12px; font-weight: 500;">
                                 ${plCount(recipientPresents.length, 'prezent', 'prezenty', 'prezentów')}
