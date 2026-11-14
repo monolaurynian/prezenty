@@ -149,10 +149,8 @@
             color: inherit;
             text-align: left;
             cursor: pointer;
-            text-decoration: underline dotted;
-            text-underline-offset: 4px;
+            text-decoration: none;
         }
-        .home-name-link:hover { text-decoration-style: solid; }
         .home-name-link:focus-visible { outline: 2px solid #1E88E5; outline-offset: 2px; border-radius: 4px; }
         .person-presents-count { margin: 0 0 10px; color: #4a5568; font-size: 13px; }
         .person-presents-list { display: flex; flex-direction: column; gap: 10px; }

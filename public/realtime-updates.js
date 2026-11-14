@@ -188,11 +188,7 @@
                     console.log('[Realtime] Unknown update type:', update.type);
             }
         });
-        
-        // Show notification if updates were applied
-        if (updates.length > 0 && typeof showToast === 'function') {
-            showToast(`Zaktualizowano ${plCount(updates.length, 'element', 'elementy', 'elementów')}`, 'info');
-        }
+        // Updates are applied silently: no "Zaktualizowano N elementów" toast
     }
 
     // Handle present added

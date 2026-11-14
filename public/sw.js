@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prezenty-v179';
+const CACHE_NAME = 'prezenty-v180';
 const urlsToCache = [
   '/manifest.json',
   '/pluralize-pl.js',
@@ -31,7 +31,7 @@ const urlsToCache = [
   '/recipients-edit.js?v=1',
   '/recipients-sync.js?v=3',
   '/recipients-toast-undo.js?v=1',
-  '/home-page.css?v=6',
+  '/home-page.css?v=7',
   '/home-page-auth.js?v=1',
   '/home-page.js?v=4',
   '/leaderboard-page.css?v=2',
