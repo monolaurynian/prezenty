@@ -64,6 +64,15 @@ router.post('/api/notifications/subscribe', requireAuth, async (req, res) => {
             subscription.keys.auth
         ]);
 
+        // A browser is signed in as ONE person at a time: if the same device was
+        // subscribed under another account earlier (signed in as someone else
+        // on this phone), that old row would still deliver this person's
+        // pushes to this device under the other name.
+        await pool.execute(
+            'DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id != ?',
+            [subscription.endpoint, userId]
+        );
+
         // Remember which endpoint this session is on, so notifications
         // triggered from this session skip only this device rather than
         // all devices belonging to the same user account.
