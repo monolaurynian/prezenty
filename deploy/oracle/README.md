@@ -82,10 +82,37 @@ once, read the output, and stop at the first error.
 8. **Cut over** (only when step 7 works): point the real domain's DNS at the
    VM (or change the app's address everywhere you shared it). Keep Render
    running a few days as a fallback, then suspend it.
-9. **Off-machine backup.** The nightly dump stays on the VM, so about weekly
-   copy one to your PC:
-   `scp ubuntu@<vm-ip>:/var/backups/prezenty/prezenty_<date>.sql.gz .`
+9. **Off-machine backup.** The nightly dump stays on the VM unless you switch
+   on the automatic upload (below), so until then about weekly copy one to
+   your PC: `scp ubuntu@<vm-ip>:/var/backups/prezenty/prezenty_<date>.sql.gz .`
    (store it outside the repo).
+
+### Off-machine backup (automatic, to Oracle Object Storage)
+
+`backup.sh` can also upload each night's dump to a bucket, using the VM's own
+identity, so no key or password is stored on the machine. It does nothing until
+you do this once (about 15 minutes; Always Free includes 20 GB):
+
+1. **Bucket.** Oracle console > Storage > Buckets > Create bucket
+   (e.g. `prezenty-backups`, standard tier, private). Add a retention rule
+   (Lifecycle policy rule: delete objects after 60 days) so it does not fill up.
+2. **Permission for the VM.** Identity > Domains > (your domain) > Dynamic groups >
+   create `prezenty-vm` with the rule `instance.id = '<the VM's OCID>'`. Then
+   Identity > Policies > create a policy in the same compartment:
+   `Allow dynamic-group prezenty-vm to manage objects in compartment <name> where target.bucket.name = 'prezenty-backups'`
+   (older tenancies without domains: `Allow dynamic-group prezenty-vm to ...`
+   under Identity > Dynamic Groups).
+3. **OCI command on the VM.** `sudo apt-get install -y python3-pip pipx && sudo pipx install oci-cli`
+   (or Oracle's installer script) and check `oci --version`; if it was installed
+   for one user only, link it for root: `sudo ln -s ~/.local/bin/oci /usr/local/bin/oci`.
+4. **Switch it on.** `sudo cp /opt/prezenty/app/deploy/oracle/backup.env.example /etc/prezenty/backup.env`
+   and edit the bucket name if you chose another.
+5. **Try it now.** `sudo /opt/prezenty/app/deploy/oracle/backup.sh; journalctl -t prezenty-backup -n 5`
+   shows "uploaded ..." (or the reason it failed). The bucket page lists the
+   file. Check once in a while that new files keep arriving.
+
+To restore from the bucket, download the file (console, or `oci os object get`)
+and use the restore command in "Day to day".
 
 ## Deploys from GitHub
 
@@ -118,6 +145,8 @@ restarts, and skips the broken commit until a newer one arrives.
 ## Day to day
 
 - Logs: `sudo journalctl -u prezenty -f`
+  (quiet by default; add LOG_LEVEL=debug to /etc/prezenty/prezenty.env and restart
+  to see every request, then remove it again)
 - Restart: `sudo systemctl restart prezenty`
 - Restore a backup: `gunzip -c prezenty_<date>.sql.gz | sudo mariadb prezenty`
 - Security updates install themselves (unattended-upgrades).
