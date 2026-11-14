@@ -13,6 +13,9 @@ function loadRecipientsWithPresents(forceReload = false, silent = false) {
             window._dataCacheTimestamp = persistentCache.timestamp;
             displayRecipientsData(persistentCache.data.recipients, persistentCache.data.presents, persistentCache.data.identificationStatus);
 
+            // The cache never holds who is online: fill the dots in
+            refreshPresenceDots();
+
             // Refresh in background if cache is older than 30 seconds
             if ((now - persistentCache.timestamp) > 30000) {
                 console.log('Background refresh triggered');
@@ -291,7 +294,7 @@ function displayRecipientsWithPresents(recipients, presents) {
                                     ${getEmojiAvatar(recipient.name)}
                                 </div>`
             }
-                            ${recipient.identified_by ? `<span title="${presenceDot(recipient).title}" style="position: absolute; bottom: 6px; right: 6px; width: 16px; height: 16px; border-radius: 50%; background: ${presenceDot(recipient).color}; border: 2.5px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.25);"></span>` : ''}
+                            ${recipient.identified_by ? presenceDotHTML(recipient) : ''}
                         </div>
                         
                         <!-- Name shown in profile section for wider screens -->
@@ -451,10 +454,49 @@ function generateProfilePictureHTML(recipient, isIdentified) {
 
 // Presence dot: green = online (seen within 5 min), yellow = seen within the
 // last hour, red = offline. `presence` comes from the server (lib/presence.js);
-// `online` alone is the fallback for data cached before it existed.
+// `online` alone is the fallback for older answers. Returns null when the
+// recipient carries neither: the persistent cache (recipients-sync.js) does not
+// keep them, and "unknown" must not be drawn as "offline" (red).
 function presenceDot(recipient) {
+    if (recipient.presence === undefined && recipient.online === undefined) return null;
     const state = recipient.presence || (recipient.online ? 'online' : 'offline');
     if (state === 'online') return { color: '#4CAF50', title: 'Online' };
     if (state === 'recent') return { color: '#FFC107', title: 'Ostatnia aktywność w ciągu godziny' };
     return { color: '#F44336', title: 'Offline' };
 }
+
+// The dot's markup. Always rendered (hidden while unknown) so that
+// updatePresenceDots can fill it in when fresh data arrives.
+function presenceDotHTML(recipient) {
+    const dot = presenceDot(recipient);
+    return `<span class="presence-dot" data-presence-id="${Number(recipient.id)}" role="img" aria-label="${dot ? dot.title : ''}" title="${dot ? dot.title : ''}" style="position: absolute; bottom: 6px; right: 6px; width: 16px; height: 16px; border-radius: 50%; background: ${dot ? dot.color : 'transparent'}; display: ${dot ? 'block' : 'none'}; border: 2.5px solid #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.25);"></span>`;
+}
+
+// Paint the dots that are already on the page from fresh recipient data,
+// without redrawing the list.
+function updatePresenceDots(recipients) {
+    (recipients || []).forEach(recipient => {
+        const dot = presenceDot(recipient);
+        if (!dot) return;
+        document.querySelectorAll('.presence-dot[data-presence-id="' + Number(recipient.id) + '"]').forEach(element => {
+            element.style.background = dot.color;
+            element.style.display = 'block';
+            element.title = dot.title;
+            element.setAttribute('aria-label', dot.title);
+        });
+    });
+}
+
+// Ask the server who is online now and paint the dots on the page. Small and
+// independent of the (cached) list data. Used after a list is drawn from the
+// cache, and once a minute while the page stays open and visible.
+function refreshPresenceDots() {
+    if (document.hidden) return;
+    fetch('/api/recipients', { credentials: 'include' })
+        .then(response => (response.ok ? response.json() : null))
+        .then(data => { if (Array.isArray(data)) updatePresenceDots(data); })
+        .catch(() => { /* try again next time */ });
+}
+setInterval(function () {
+    if (document.querySelector('.presence-dot')) refreshPresenceDots();
+}, 60000);

@@ -133,6 +133,11 @@ function softReloadRecipients() {
         })
     ])
         .then(([combinedData, identificationStatus]) => {
+            // Who is online has nothing to do with the present races below, and
+            // the persistent cache never holds it: paint the dots from this
+            // fresh answer before anything can discard it.
+            if (typeof updatePresenceDots === 'function') updatePresenceDots(combinedData.recipients);
+
             // A newer user action happened (or is still in flight) - this
             // snapshot is stale and applying it would revert the user's
             // latest clicks. Discard it and reload once things settle.

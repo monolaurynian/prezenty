@@ -185,6 +185,10 @@ document.addEventListener('DOMContentLoaded', function () {
             console.log('[FastLoad] Using fresh cached data (age:', Math.round(cacheAge / 1000), 'seconds)');
         }
 
+        // The persistent cache never holds who is online (it changes by the
+        // minute): whatever path drew the list from it, ask for the dots now
+        if (persistentCache) refreshPresenceDots();
+
         // Initialize Bootstrap tooltips (only on non-mobile devices)
         if (window.innerWidth > 768) {
             setTimeout(() => {
