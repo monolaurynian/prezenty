@@ -32,6 +32,26 @@ test.describe('presence dots', () => {
         expect(dots.unknown, 'no data is not "offline"').toBeNull();
     });
 
+    test('the tooltip says when the person was last seen', async ({ page }) => {
+        await openPage(page, { path: '/recipients', name: 'recipients', ready: '.present-name' });
+        const titles = await page.evaluate(() => {
+            const ago = minutes => new Date(Date.now() - minutes * 60000).toISOString();
+            return {
+                recent: presenceDot({ presence: 'recent', lastSeen: ago(25) }).title,
+                hours: presenceDot({ presence: 'offline', lastSeen: ago(3 * 60 + 5) }).title,
+                justNow: presenceDot({ presence: 'recent', lastSeen: ago(0) }).title,
+                noTime: presenceDot({ presence: 'offline' }).title,
+                online: presenceDot({ presence: 'online', lastSeen: ago(0) }).title
+            };
+        });
+        expect(titles).toEqual({
+            recent: 'Aktywność: 25 min temu',
+            hours: 'Offline, ostatnia aktywność: 3 godz. temu',
+            justNow: 'Aktywność: przed chwilą',
+            noTime: 'Offline',
+            online: 'Online'
+        });
+    });
     test('a list drawn from the persistent cache shows no red dot, then the refresh paints the real state', async ({ page }) => {
         const person = { id: 7, name: 'Ala Testowa', identified_by: 5, identified_by_username: 'ala', profile_picture: null };
         // What saveToPersistentCache keeps: no online / presence

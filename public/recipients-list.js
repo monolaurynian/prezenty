@@ -452,19 +452,31 @@ function generateProfilePictureHTML(recipient, isIdentified) {
 }
 
 
+// "3 godz. temu" for a last-seen time; '' when unknown
+function presenceAgo(iso) {
+    const time = Date.parse(iso);
+    if (!iso || Number.isNaN(time)) return '';
+    const minutes = Math.max(0, Math.floor((Date.now() - time) / 60000));
+    if (minutes < 1) return 'przed chwilą';
+    if (minutes < 60) return minutes + ' min temu';
+    if (minutes < 24 * 60) return Math.floor(minutes / 60) + ' godz. temu';
+    return new Date(time).toLocaleDateString('pl-PL');
+}
+
 // Presence dot: green = online (seen within 5 min), yellow = seen within the
-// last hour, red = offline. `presence` comes from the server (lib/presence.js);
-// `online` alone is the fallback for older answers. Returns null when the
-// recipient carries neither: the persistent cache (recipients-sync.js) does not
-// keep them, and "unknown" must not be drawn as "offline" (red).
+// last hour, red = offline. `presence` comes from the server (lib/presence.js),
+// with `lastSeen` for the tooltip; `online` alone is the fallback for older
+// answers. Returns null when the recipient carries neither: the persistent
+// cache (recipients-sync.js) does not keep them, and "unknown" must not be
+// drawn as "offline" (red).
 function presenceDot(recipient) {
     if (recipient.presence === undefined && recipient.online === undefined) return null;
     const state = recipient.presence || (recipient.online ? 'online' : 'offline');
+    const ago = presenceAgo(recipient.lastSeen);
     if (state === 'online') return { color: '#4CAF50', title: 'Online' };
-    if (state === 'recent') return { color: '#FFC107', title: 'Ostatnia aktywność w ciągu godziny' };
-    return { color: '#F44336', title: 'Offline' };
+    if (state === 'recent') return { color: '#FFC107', title: ago ? 'Aktywność: ' + ago : 'Ostatnia aktywność w ciągu godziny' };
+    return { color: '#F44336', title: ago ? 'Offline, ostatnia aktywność: ' + ago : 'Offline' };
 }
-
 // The dot's markup. Always rendered (hidden while unknown) so that
 // updatePresenceDots can fill it in when fresh data arrives. options.size,
 // options.inset and options.border (px) fit it to a bigger or smaller avatar;
