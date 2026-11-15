@@ -7,7 +7,7 @@ const { handleDbError } = require('../lib/http-errors');
 const { requireAuth } = require('../lib/auth');
 const { getUserIdentification } = require('../lib/queries');
 const { sendNotificationToUsers, pushServiceHost } = require('../lib/push');
-const { ensureNotificationsTable } = require('../lib/notifications');
+const { ensureNotificationsTable, toApiNotification } = require('../lib/notifications');
 const { demoNotifications } = require('../lib/demo-data');
 
 const log = require('../lib/log');
@@ -65,15 +65,6 @@ router.post('/api/notifications/subscribe', requireAuth, async (req, res) => {
             subscription.keys.p256dh,
             subscription.keys.auth
         ]);
-
-        // A browser is signed in as ONE person at a time: if the same device was
-        // subscribed under another account earlier (signed in as someone else
-        // on this phone), that old row would still deliver this person's
-        // pushes to this device under the other name.
-        await pool.execute(
-            'DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id != ?',
-            [subscription.endpoint, userId]
-        );
 
         // Remember which endpoint this session is on, so notifications
         // triggered from this session skip only this device rather than
@@ -252,10 +243,7 @@ app.get('/api/notifications', requireAuth, async (req, res) => {
         }
 
         // Parse JSON data for each notification
-        const parsedNotifications = filteredNotifications.map(n => ({
-            ...n,
-            data: JSON.parse(n.data)
-        }));
+        const parsedNotifications = filteredNotifications.map(toApiNotification);
 
         // Get unread count
         const [countResult] = await pool.execute(
@@ -457,10 +445,7 @@ router.get('/api/notifications', requireAuth, async (req, res) => {
         }
 
         // Parse JSON data for each notification
-        const parsedNotifications = filteredNotifications.map(n => ({
-            ...n,
-            data: JSON.parse(n.data)
-        }));
+        const parsedNotifications = filteredNotifications.map(toApiNotification);
 
         // Get unread count (messages excluded - they have their own badge)
         const [countResult] = await pool.execute(

@@ -45,8 +45,15 @@ test.describe('pickSubscriptions', () => {
         expect(who(pickSubscriptions(rows, { excludeUserId: 1 }))).toEqual(['2@tablet-B', '3@phone-C']);
     });
 
-    test('everybody else still gets it, one row per device they own', () => {
-        expect(who(pickSubscriptions(rows, { excludeUserId: 3 }))).toEqual(['1@phone-A', '2@phone-A', '2@tablet-B']);
+    test('everybody else still gets it, once per device (a device stored under two accounts gets one push)', () => {
+        expect(who(pickSubscriptions(rows, { excludeUserId: 3 }))).toEqual(['1@phone-A', '2@tablet-B']);
+    });
+
+    test('both accounts on one device keep working: another person\'s action reaches it once', () => {
+        const both = [sub(1, 'phone-A'), sub(2, 'phone-A')];
+        expect(who(pickSubscriptions(both, { excludeUserId: 3 }))).toEqual(['1@phone-A']);
+        // ...but not when either of those accounts is the one acting
+        expect(pickSubscriptions(both, { excludeUserId: 2 })).toEqual([]);
     });
 
     test('the person a present is for is skipped on all their devices too (no spoilers)', () => {
