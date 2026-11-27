@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const path = require('path');
+const { isAdmin } = require('../lib/csat');
 const log = require('../lib/log');
 const ROOT_DIR = path.join(__dirname, '..');
 
@@ -109,6 +110,14 @@ router.get('/nowosci', (req, res) => {
     }
 });
 
+router.get('/csat', (req, res) => {
+    // Survey results: admins only (lib/csat.js isAdmin); everybody else goes home
+    if (!req.session.userId || !isAdmin(req.session)) {
+        res.redirect('/');
+    } else {
+        res.sendFile(path.join(ROOT_DIR, 'public', 'csat.html'));
+    }
+});
 router.get('/deploy', (req, res) => {
     // Not linked from the menus: a small terminal-style view of the VM's deploys
     if (!req.session.userId) {

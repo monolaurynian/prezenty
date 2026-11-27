@@ -234,3 +234,12 @@ Then redeploy.
 ## Alternative: your own VM (Oracle Cloud)
 
 App and database on one machine, with HTTPS from Caddy: see [deploy/oracle/README.md](deploy/oracle/README.md).
+
+## Satisfaction survey (CSAT)
+
+After a meaningful action (reserving a present, marking one as bought) the app can ask "Jak oceniasz Prezenty?" with five faces and an optional comment. A person is asked at most once every 30 days; "Później" waits 3 days and "Nie pytaj więcej" stops it. The answers are stored with the person (so nobody is asked twice) but the results page never shows a name.
+
+- **Results:** `/csat` (also linked from Ustawienia for admins): CSAT = share of 4 and 5, average, distribution, weekly trend, comments, for 7 / 30 / 90 days or all time.
+- **Who is an admin:** `ADMIN_USERNAMES` (comma-separated usernames). Unset means only the first account (user id 1).
+- **Tables:** `csat_responses` and `csat_state` are created automatically on first use; deleting an account removes its state and keeps its (now anonymous) ratings.
+- **Demo mode** keeps the answers in memory.

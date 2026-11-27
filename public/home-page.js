@@ -427,6 +427,7 @@
                 .then(data => {
                     if (data.success) {
                         refreshStatsCounters();
+                        if (window.Csat) window.Csat.ask('reserve');
                         showToast('Prezent zarezerwowany! 🎁', 'success', {
                             label: 'Cofnij',
                             onClick: () => unreservePresent(null, presentId)
@@ -654,6 +655,7 @@
                 .then(data => {
                     if (data.success) {
                         refreshStatsCounters();
+                        if (window.Csat) window.Csat.ask('bought');
                         showToast('Oznaczono jako kupione 🛍️', 'success', {
                             label: 'Cofnij',
                             onClick: () => markAsUnbought(presentId)

@@ -563,3 +563,12 @@
                 });
         }
     
+
+        // Admins get a link to the survey results
+        fetch('/api/csat/status', { credentials: 'same-origin', cache: 'no-store' })
+            .then(r => (r.ok ? r.json() : null))
+            .then(status => {
+                const box = document.getElementById('adminLinks');
+                if (status && status.admin && box) box.hidden = false;
+            })
+            .catch(() => { /* just no link */ });

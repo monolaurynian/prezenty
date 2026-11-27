@@ -22,6 +22,7 @@ const authRoutes = require('./routes/auth');
 const recipientRoutes = require('./routes/recipients');
 const presentRoutes = require('./routes/presents');
 const notificationRoutes = require('./routes/notifications');
+const csatRoutes = require('./routes/csat');
 const leaderboardRoutes = require('./routes/leaderboard');
 const chatRoutes = require('./routes/chat');
 const formularzRoutes = require('./routes/formularz');
@@ -147,6 +148,7 @@ app.use(authRoutes.router);
 app.use(recipientRoutes.router);
 app.use(presentRoutes.router);
 app.use(notificationRoutes);
+app.use(csatRoutes);
 app.use(leaderboardRoutes);
 app.use(chatRoutes);
 app.use(presentRoutes.lateRouter);   // DELETE /api/presents/:id/reserve

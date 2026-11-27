@@ -1,0 +1,117 @@
+/* CSAT popup (csat-popup.js): five faces, one tap. A bottom sheet on phones,
+   a centred card on wider screens. Purple #7B1FA2 and text #2d3748 like the
+   rest of the app; focus #1E88E5. */
+.csat-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10100;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+    animation: csat-fade 0.2s ease-out;
+}
+.csat-card {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    box-sizing: border-box;
+    padding: 22px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    background: #ffffff;
+    color: #2d3748;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.25);
+    animation: csat-rise 0.25s ease-out;
+    outline: none;
+    text-align: center;
+}
+@media (min-width: 600px) {
+    .csat-overlay { align-items: center; }
+    .csat-card { border-radius: 20px; padding-bottom: 20px; }
+}
+.csat-card[hidden], .csat-step[hidden], .csat-error[hidden], .csat-comment-box[hidden] { display: none; }
+.csat-close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #4a5568;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+}
+.csat-title { margin: 0 28px 4px; font-size: 1.2rem; font-weight: 700; color: #2d3748; }
+.csat-sub { margin: 0 0 14px; font-size: 14px; color: #4a5568; display: block; }
+.csat-faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 8px; }
+.csat-face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    min-height: 76px;
+    padding: 8px 2px;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    background: #f7f7fa;
+    color: #2d3748;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.csat-face:hover { background: #f3e5f5; }
+.csat-face:active { transform: scale(0.94); }
+.csat-face.is-picked { background: #f3e5f5; border-color: #7B1FA2; transform: scale(1.06); }
+.csat-face:disabled { cursor: default; }
+.csat-emoji { font-size: 32px; line-height: 1.1; }
+.csat-label { font-size: 11px; line-height: 1.2; color: #4a5568; overflow-wrap: anywhere; }
+.csat-actions { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
+.csat-link {
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    color: #4a5568;
+    font-size: 14px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.csat-primary {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 12px;
+    background: #7B1FA2;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+}
+.csat-primary:disabled { opacity: 0.6; cursor: default; }
+.csat-comment-box textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 16px;   /* 16px: iOS does not zoom the page on focus */
+    color: #2d3748;
+    resize: vertical;
+}
+.csat-error { margin: 6px 0 0; font-size: 13px; color: #b71c1c; }
+.csat-face:focus-visible, .csat-link:focus-visible, .csat-primary:focus-visible,
+.csat-close:focus-visible, .csat-comment-box textarea:focus-visible { outline: 3px solid #1E88E5; outline-offset: 2px; }
+@keyframes csat-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes csat-rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .csat-overlay, .csat-card { animation: none; }
+    .csat-face { transition: none; }
+}
+@media (max-width: 340px) {
+    .csat-emoji { font-size: 26px; }
+    .csat-label { font-size: 10px; }
+}

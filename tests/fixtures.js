@@ -51,6 +51,12 @@ const test = base.test.extend({
     },
 
     page: async ({ page, pageErrors, consoleErrors, ignorePageErrors }, use) => {
+        // The CSAT survey popup (public/csat-popup.js) must never appear in
+        // the other specs: by default nobody is due. tests/e2e/csat.spec.js
+        // overrides this (a route added later wins).
+        await page.route('**/api/csat/status', route => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ show: false, admin: false })
+        }));
         page.on('pageerror', err => pageErrors.push(String(err && err.stack || err)));
         page.on('console', msg => {
             if (msg.type() === 'error') consoleErrors.push(msg.text());

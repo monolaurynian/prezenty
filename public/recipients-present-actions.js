@@ -139,6 +139,7 @@ function updatePresentCheckStatus(id, isChecked, presentItem) {
                 // Confirmation with undo (only when marking as bought -
                 // unchecking is usually itself the correction)
                 if (isChecked) {
+                    if (window.Csat) window.Csat.ask('bought');
                     showToast('Oznaczono jako kupione 🛍️', 'success', {
                         label: 'Cofnij',
                         onClick: () => undoCheck(id)
@@ -397,6 +398,7 @@ function handleBoughtClick(event, presentId, isChecked) {
     beginPresentOp();
     applyState(isChecked);
     if (isChecked) {
+        if (window.Csat) window.Csat.ask('bought');
         showToast('Oznaczono jako kupione 🛍️', 'success', {
             label: 'Cofnij',
             onClick: () => undoCheck(presentId)

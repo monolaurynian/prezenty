@@ -40,6 +40,7 @@ The browser is the **Edge already installed on the machine**
 One line each, alphabetical. All live in `tests/e2e/`.
 
 - `a11y` - a11y smoke over `PAGES`; holds 10 of the 11 fixmes
+- `csat` - the CSAT survey popup, its rules (30 days / snooze / opt-out), the API and the `/csat` results page
 - `deploy-page` - the `/deploy` page and `lib/deploy-status.js` (quick)
 - `chat-emoji-picker`
 - `chat-reactions`

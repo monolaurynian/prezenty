@@ -70,7 +70,12 @@
             <div id="notifDevices" class="mt-3"></div>
         </div>
 
-        <!-- Install PWA -->
+        <!-- Only for admins (shown by ustawienia-page.js when /api/csat/status says admin) -->
+        <div class="glass-card p-4" id="adminLinks" hidden>
+            <div class="section-title"><i class="fas fa-chart-line"></i>Dla administratora</div>
+            <div class="section-desc">Jak osoby oceniają aplikację.</div>
+            <a class="btn btn-light fw-semibold" style="color:#212529;" href="/csat"><i class="fas fa-face-smile me-1"></i>Wyniki ankiety</a>
+        </div>        <!-- Install PWA -->
         <div class="glass-card p-4" id="installSection">
             <div class="section-title"><i class="fas fa-download"></i>Zainstaluj aplikację</div>
             <div class="section-desc">Dodaj Prezenty do ekranu głównego, żeby korzystać z nich jak z natywnej aplikacji - szybciej i bez paska przeglądarki.</div>
@@ -165,7 +170,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="ustawienia-page.js?v=2"></script>
+    <script src="ustawienia-page.js?v=3"></script>
 
     <!-- Bottom Tab Bar -->
     <div class="bottom-tab-bar">

@@ -105,6 +105,7 @@ function reservePresentFromRecipients(presentId, button, previousState) {
         .then(data => {
             if (data.success) {
                 // Success - optimistic update is confirmed
+                if (window.Csat) window.Csat.ask('reserve');
                 showToast('Prezent zarezerwowany! 🎁', 'success', {
                     label: 'Cofnij',
                     onClick: () => undoReservation(presentId)

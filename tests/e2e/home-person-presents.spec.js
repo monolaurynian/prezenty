@@ -96,6 +96,8 @@ test.describe('home: a name opens all that person\'s presents', () => {
         await page.goto('/');
         await page.locator('#availablePresentsList .home-recipient-card', { hasText: 'Bob Bez Konta' }).locator('.home-name-link').click();
         await expect(page.locator('#personPresentsModal .home-present-row')).toHaveCount(1);
+        // Bootstrap closes on Escape only once focus is inside the dialog (after its fade-in)
+        await expect.poll(() => page.evaluate(() => document.getElementById('personPresentsModal').contains(document.activeElement))).toBe(true);
         await page.keyboard.press('Escape');
         await expect(page.locator('#personPresentsModal')).toBeHidden();
 
