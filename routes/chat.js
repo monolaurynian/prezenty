@@ -16,6 +16,7 @@ const { ensureAnonMessageTables, notifyAnonMessage, reactionRateAllows, getGroup
 const { linkPreviewCache, LINK_PREVIEW_TTL, isSafePreviewUrl, extractMeta, fetchPreview } = require('../lib/link-preview');
 const { demoChat, demoThreadMessages, demoIsParticipant, demoOtherLabel, demoThreadList, demoUnreadCount, demoReactionRows, demoThreadReactionRows, demoReactionToggle, demoGroup, demoGroupMessages, demoGroupReactionRows, demoGroupAllReactionRows, demoGroupReactionToggle, demoGroupAddMessage } = require('../lib/demo-data');
 const { sendNotificationToUsers } = require('../lib/push');
+const { getChatGroups } = require('../lib/chat-groups');
 const { gifConfig } = require('../lib/gif');
 const { gifPreviewText } = require('../public/gif-message');
 
@@ -46,7 +47,14 @@ router.get('/api/wiadomosci/users', requireAuth, async (req, res) => {
 
 // Thread list for the current user (both roles), newest activity first
 router.get('/api/wiadomosci/threads', requireAuth, async (req, res) => {
-    if (DEMO_MODE) return res.json({ threads: demoThreadList(req.session.userId) });
+    if (DEMO_MODE) {
+        const demoThreads = demoThreadList(req.session.userId);
+        try {
+            demoThreads.push(...await getChatGroups().listForUser(req.session.userId));
+            demoThreads.sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
+        } catch (namedErr) { /* the private threads still show */ }
+        return res.json({ threads: demoThreads });
+    }
     const userId = req.session.userId;
     try {
         await ensureAnonMessageTables();
@@ -139,10 +147,15 @@ router.get('/api/wiadomosci/threads', requireAuth, async (req, res) => {
             )
         }));
 
-        if (groupThread) {
-            mappedThreads.push(groupThread);
-            mappedThreads.sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
+        if (groupThread) mappedThreads.push(groupThread);
+        // Named group chats (lib/chat-groups.js) are listed among the rest. A failure
+        // here must not take the private conversations down with it.
+        try {
+            mappedThreads.push(...await getChatGroups().listForUser(userId));
+        } catch (namedErr) {
+            console.error('[WIADOMOSCI] named groups failed:', namedErr.message);
         }
+        mappedThreads.sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
         res.json({ threads: mappedThreads });
     } catch (err) {
         return handleDbError(err, res, 'Błąd podczas pobierania wiadomości');
@@ -151,7 +164,11 @@ router.get('/api/wiadomosci/threads', requireAuth, async (req, res) => {
 
 // Unread messages badge
 router.get('/api/wiadomosci/unread-count', requireAuth, async (req, res) => {
-    if (DEMO_MODE) return res.json({ count: demoUnreadCount(req.session.userId) });
+    if (DEMO_MODE) {
+        let named = 0;
+        try { named = await getChatGroups().unreadTotal(req.session.userId); } catch (e) { /* ignore */ }
+        return res.json({ count: demoUnreadCount(req.session.userId) + named });
+    }
     const userId = req.session.userId;
     try {
         await ensureAnonMessageTables();
@@ -162,7 +179,9 @@ router.get('/api/wiadomosci/unread-count', requireAuth, async (req, res) => {
               AND m.sender_id != ? AND m.is_read = 0
         `, [userId, userId, userId]);
         const groupUnread = await getGroupChatUnreadCount(userId);
-        res.json({ count: Number(rows[0].count) + groupUnread });
+        let namedUnread = 0;
+        try { namedUnread = await getChatGroups().unreadTotal(userId); } catch (namedErr) { console.error('[WIADOMOSCI] named group unread failed:', namedErr.message); }
+        res.json({ count: Number(rows[0].count) + groupUnread + namedUnread });
     } catch (err) {
         return handleDbError(err, res, 'Błąd');
     }

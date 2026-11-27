@@ -28,8 +28,8 @@
                         // Deep link: ?rozmowa=<id> opens the conversation
                         const rozmowa = params.get('rozmowa');
                         if (rozmowa) {
-                            if (rozmowa === 'group') {
-                                openThread('group', false);
+                            if (rozmowa === 'group' || isNamedGroupId(rozmowa)) {
+                                openThread(rozmowa, false);
                             } else {
                                 openThread(parseInt(rozmowa, 10), false);
                             }
@@ -152,7 +152,10 @@
                 navigator.serviceWorker.addEventListener('message', (e) => {
                     const d = e.data && e.data.type === 'push' ? e.data.data : null;
                     if (!d) return;
-                    if (d.isGroup) {
+                    if (d.isNamedGroup) {
+                        if (currentThreadId === d.threadId) loadNamedGroupMessages();
+                        else if (!currentThreadId) loadThreads();
+                    } else if (d.isGroup) {
                         if (currentThreadId === 'group') loadGroupMessages();
                         else loadThreads();
                     } else if (!d.threadId) {
@@ -182,6 +185,12 @@
                 showListView(false);
             }
         });
+
+        // "g12": a named group chat (lib/chat-groups.js), as opposed to the anonymous
+        // threads (numbers) and the shared anonymous chat ('group')
+        function isNamedGroupId(id) {
+            return typeof id === 'string' && /^g\d{1,9}$/.test(id);
+        }
 
         function escapeHtml(text) {
             const div = document.createElement('div');
@@ -358,6 +367,7 @@
                         opt.textContent = u.username;
                         sel.appendChild(opt);
                     });
+                    if (window.ChatGroups) window.ChatGroups.setUsers(d.users || []);
                     return d.users || [];
                 })
                 .catch(() => []);
@@ -436,6 +446,19 @@
                         return threads;
                     }
                     list.innerHTML = threads.map(t => {
+                        if (t.isNamedGroup) {
+                            return `
+                        <div class="thread-row thread-row--named" onclick="openThread('${t.id}')">
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="thread-who"><i class="fas fa-user-group" aria-hidden="true"></i> ${escapeHtml(t.otherLabel)}${t.muted ? ' <i class="fas fa-bell-slash thread-muted" title="Wyciszona" aria-label="Wyciszona"></i>' : ''}</span>
+                                <span class="d-flex align-items-center gap-2">
+                                    ${t.unreadCount > 0 ? `<span class="thread-unread">${t.unreadCount}</span>` : ''}
+                                    <small style="color:#9ca3af !important;">${timeAgo(t.lastAt)}</small>
+                                </span>
+                            </div>
+                            <div class="thread-last">${escapeHtml(t.lastBody ? plainPreview(t.lastBody) : 'Brak wiadomości. Napisz pierwszą!')}</div>
+                        </div>`;
+                        }
                         if (t.isGroup || t.id === 'group') {
                             return `
                         <div class="thread-row thread-row--group" onclick="openThread('group')">
@@ -478,7 +501,7 @@
             lastReactionSignature = null;
             reactionsApi.reset();
             // Group messages live in their own id space and endpoint
-            reactionsApi.setScope(threadId === 'group' ? 'group' : 'thread');
+            reactionsApi.setScope(threadId === 'group' ? 'group' : (isNamedGroupId(threadId) ? threadId : 'thread'));
             if (pushHistory) {
                 history.pushState({ rozmowa: threadId }, '', '/wiadomosci?rozmowa=' + threadId);
             }
@@ -497,6 +520,10 @@
                 document.getElementById('chatTitle').innerHTML =
                     `<i class="fas fa-comment-dots" style="color:#7B1FA2;"></i>👥 Czat grupowy`;
             }
+            if (isNamedGroupId(threadId)) {
+                document.getElementById('chatTitle').innerHTML =
+                    `<i class="fas fa-user-group" style="color:#7B1FA2;"></i>Grupa`;
+            }
             loadThreadMessages();
         }
 
@@ -509,6 +536,7 @@
             lastReactionSignature = null;
             reactionsApi.reset();
             reactionsApi.setScope('thread');
+            if (window.ChatGroups) window.ChatGroups.setCurrent(null);
             document.getElementById('listView').style.display = 'none';
             document.getElementById('chatView').style.display = 'block';
             syncComposer();
@@ -541,6 +569,7 @@
             lastReactionSignature = null;
             reactionsApi.reset();
             reactionsApi.setScope('thread');
+            if (window.ChatGroups) window.ChatGroups.setCurrent(null);
             document.getElementById('deleteThreadBtn').style.display = 'none';
             document.getElementById('chatView').style.display = 'none';
             document.getElementById('listView').style.display = 'block';
@@ -816,9 +845,78 @@
                 .catch(() => showToast('Nie udało się załadować czatu grupowego', 'error'));
         }
 
+        // A named group chat: everybody sees who writes. Same pipeline as the other
+        // chats (reaction strips, GIFs, link previews, scroll only on news).
+        function loadNamedGroupMessages() {
+            const groupId = currentThreadId;
+            if (!isNamedGroupId(groupId)) return;
+            fetch('/api/wiadomosci/groups/' + encodeURIComponent(groupId), { credentials: 'same-origin', cache: 'no-store' })
+                .then(r => {
+                    if (r.status === 404) return { gone: true };
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(d => {
+                    if (currentThreadId !== groupId) return;   // the view moved on
+                    if (d.gone) {
+                        showToast('Tej grupy już nie ma albo nie jesteś jej członkiem', 'error');
+                        showListView(true);
+                        return;
+                    }
+                    if (window.ChatGroups) window.ChatGroups.setCurrent(d);
+                    const box = document.getElementById('chatMessages');
+                    const msgs = d.messages || [];
+                    const rsig = reactionsApi.ingest(msgs);
+
+                    const sig = groupId + ':' + msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : 0);
+                    if (sig === lastChatSignature) {
+                        if (rsig !== lastReactionSignature) {
+                            lastReactionSignature = rsig;
+                            reactionsApi.refreshStrips();
+                        }
+                        return;
+                    }
+                    lastChatSignature = sig;
+                    lastReactionSignature = rsig;
+
+                    if (!msgs.length) {
+                        box.innerHTML = `
+                            <div class="text-center py-4" style="opacity: 0.8;">
+                                <div style="font-size: 36px;">👋</div>
+                                <p class="mb-0" style="font-size: 14px;">Napisz pierwszą wiadomość w grupie. Wszyscy widzą, kto pisze.</p>
+                            </div>`;
+                        if (typeof updateMessagesBadge === 'function') updateMessagesBadge();
+                        return;
+                    }
+                    box.innerHTML = msgs.map((m, i) => {
+                        // a name above the first bubble of a run from the same person
+                        const showName = !m.fromMe && (i === 0 || msgs[i - 1].fromMe || msgs[i - 1].senderId !== m.senderId);
+                        return `
+                        <div class="chat-msg-row ${m.fromMe ? 'from-me' : 'from-them'}">
+                            ${showName ? `<div class="chat-sender">${escapeHtml(m.senderName)}</div>` : ''}
+                            <div class="chat-bubble ${m.fromMe ? 'from-me' : 'from-them'}${gifBubbleClass(m.body)}">
+                                ${renderMessageBody(m.body)}
+                                <div id="lp-n${m.id}"></div>
+                                <div class="chat-time">${timeAgo(m.createdAt)}</div>
+                            </div>
+                            <div class="chat-reactions" data-reactions-for="${m.id}">${reactionsApi.strip(m)}</div>
+                        </div>`;
+                    }).join('');
+                    box.scrollTop = box.scrollHeight;
+                    hydrateKlipyGifs(box);
+                    msgs.forEach(m => {
+                        const url = firstUrlIn(m.body);
+                        if (url) loadLinkPreview(url, 'lp-n' + m.id);
+                    });
+                    if (typeof updateMessagesBadge === 'function') updateMessagesBadge();
+                })
+                .catch(() => showToast('Nie udało się załadować grupy', 'error'));
+        }
+
         function loadThreadMessages() {
             if (!currentThreadId) return;
             if (currentThreadId === 'group') { loadGroupMessages(); return; }
+            if (isNamedGroupId(currentThreadId)) { loadNamedGroupMessages(); return; }
             fetch(`/api/wiadomosci/threads/${currentThreadId}`)
                 .then(r => r.json())
                 .then(d => {
@@ -970,6 +1068,29 @@
 
             sending = true;
             syncComposer();
+
+            // Named group chat branch
+            if (isNamedGroupId(currentThreadId)) {
+                fetch('/api/wiadomosci/groups/' + encodeURIComponent(currentThreadId) + '/messages', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ body })
+                })
+                    .then(r => r.json().catch(() => ({})).then(d => ({ ok: r.ok, d })))
+                    .then(({ ok, d }) => {
+                        if (ok && d.success) {
+                            if (!isOverride) { input.value = ''; syncComposer(); } // a GIF leaves the typed draft alone
+                            lastChatSignature = null; // force re-render
+                            loadNamedGroupMessages();
+                        } else {
+                            showToast(d.error || 'Nie udało się wysłać', 'error');
+                        }
+                    })
+                    .catch(() => showToast('Błąd połączenia', 'error'))
+                    .finally(() => { sending = false; syncComposer(); });
+                return;
+            }
 
             // Group chat branch
             if (currentThreadId === 'group') {

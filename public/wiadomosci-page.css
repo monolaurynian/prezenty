@@ -266,3 +266,18 @@
         @media (prefers-reduced-motion: reduce) {
             #targetSelect { transition: none; }
         }
+
+        /* ===== Named group chats (chat-groups-page.js) ===== */
+        .chat-sender { align-self: flex-start; margin: 4px 0 -2px 6px; font-size: 12px; font-weight: 700; color: #4a5568; }
+        .thread-row.thread-row--named .thread-who i { color: #7B1FA2; margin-right: 4px; }
+        .thread-muted { color: #6b7280 !important; margin-left: 6px; font-size: 12px; }
+        .group-title-count { margin-left: 8px; font-weight: 400; font-size: 12px; color: #4a5568; }
+        .group-picker { max-height: 240px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px 10px; }
+        .group-picker-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; margin: 0; cursor: pointer; color: #2d3748; }
+        .group-picker-row input { width: 20px; height: 20px; flex: none; accent-color: #7B1FA2; }
+        .group-info-section { margin-bottom: 18px; }
+        .group-member { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid #edf2f7; }
+        .group-member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: #2d3748; }
+        .group-badge { padding: 1px 8px; border-radius: 10px; background: #edf2f7; color: #2d3748; font-size: 12px; font-weight: 600; }
+        .group-badge--admin { background: #f3e5f5; }
+        .group-remove { min-height: 36px; }

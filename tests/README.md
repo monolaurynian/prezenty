@@ -43,6 +43,7 @@ One line each, alphabetical. All live in `tests/e2e/`.
 - `csat` - the CSAT survey popup, its rules (30 days / snooze / opt-out), the API and the `/csat` results page
 - `deploy-page` - the `/deploy` page and `lib/deploy-status.js` (quick)
 - `chat-emoji-picker`
+- `chat-groups` - named group chats: create, rename, add/remove/leave, mute, reactions, unread counts, hidden history for later joiners
 - `chat-reactions`
 - `composer-dock` - dock hide-on-scroll, entering add mode from a hidden dock,
   scroll position, reduced motion

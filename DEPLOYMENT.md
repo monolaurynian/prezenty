@@ -243,3 +243,10 @@ After a meaningful action (reserving a present, marking one as bought) the app c
 - **Who is an admin:** `ADMIN_USERNAMES` (comma-separated usernames). Unset means only the first account (user id 1).
 - **Tables:** `csat_responses` and `csat_state` are created automatically on first use; deleting an account removes its state and keeps its (now anonymous) ratings.
 - **Demo mode** keeps the answers in memory.
+
+## Named group chats
+Chats with a name and chosen members, where messages show who wrote them (the older anonymous chats are unchanged). The creator is admin and can rename the group and add or remove people; anyone can leave or mute it. Up to 20 people per group.
+- **History:** people added later do not see earlier messages, so a gift plan cannot leak to someone new.
+- **Push:** "Name · Group: message", tag `chat-<groupId>`, skipped for the sender's devices and for people who muted the group.
+- **Tables:** `chat_groups`, `chat_group_members`, `chat_group_messages` and `chat_group_reactions` are created automatically on first use. No manual migration is needed on deploy.
+- **Demo mode** keeps groups in memory.

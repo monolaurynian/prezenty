@@ -480,14 +480,15 @@
     // Where a toggle is POSTed. Private threads and the group chat have
     // separate message id spaces, so the page picks the scope when it opens
     // a conversation (setScope) and reset() leaves it alone.
+    // Named group chats ('g12', see lib/chat-groups.js) have their own id space per group too.
     let scope = 'thread';
     function setScope(next) {
-        scope = next === 'group' ? 'group' : 'thread';
+        scope = next === 'group' ? 'group' : (/^g\d{1,9}$/.test(String(next)) ? String(next) : 'thread');
     }
     function reactionsUrl(id) {
-        return scope === 'group'
-            ? '/api/wiadomosci/group/messages/' + id + '/reactions'
-            : '/api/wiadomosci/messages/' + id + '/reactions';
+        if (scope === 'group') return '/api/wiadomosci/group/messages/' + id + '/reactions';
+        if (scope !== 'thread') return '/api/wiadomosci/groups/' + scope + '/messages/' + id + '/reactions';
+        return '/api/wiadomosci/messages/' + id + '/reactions';
     }
 
     function toggle(messageId, emoji) {
