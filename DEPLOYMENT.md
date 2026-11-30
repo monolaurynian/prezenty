@@ -250,3 +250,12 @@ Chats with a name and chosen members, where messages show who wrote them (the ol
 - **Push:** "Name · Group: message", tag `chat-<groupId>`, skipped for the sender's devices and for people who muted the group.
 - **Tables:** `chat_groups`, `chat_group_members`, `chat_group_messages` and `chat_group_reactions` are created automatically on first use. No manual migration is needed on deploy.
 - **Demo mode** keeps groups in memory.
+
+### Pictures in named groups
+A picture button next to the field (named groups only; the anonymous chats have none). JPG, PNG, WebP and GIF up to 8 MB, with an optional caption. Phone photos over 4 MB are drawn smaller in the browser first.
+- **What is stored:** never the original file. The server decodes it and saves a WebP of at most 1600 px, turned upright, with no EXIF (camera, position). Animated GIFs stay animated. SVG and anything else that is not a picture is refused.
+- **Where:** files on the VM's disk in `data/chat-images/` inside the app folder (git ignores it and deploys leave it alone), named by 32 random characters. Set `CHAT_IMAGES_DIR` to keep them somewhere else. The database only holds the file name and size.
+- **Who can see them:** only members of the group, and not pictures sent before they joined. The route is `/api/wiadomosci/groups/gN/images/<messageId>`; signed out or not a member gives 401 or 404.
+- **Backups:** `deploy/oracle/backup.sh` now also writes `prezenty_images_<date>.tar.gz` next to the database dump (kept 14 days, uploaded to the bucket too when that is switched on). `IMAGES_DIR` in `/etc/prezenty/backup.env` overrides the folder. To restore: `sudo tar -xzf prezenty_images_<date>.tar.gz -C /opt/prezenty/app/data/chat-images` and make it owned by `prezenty`.
+- **Limits:** 12 pictures a minute per person (`CHAT_UPLOADS_PER_MINUTE` changes it). When the last person leaves a group, its pictures are deleted from disk.
+- **Columns:** `chat_group_messages` gets `image`, `image_w` and `image_h` automatically on first use after this update.

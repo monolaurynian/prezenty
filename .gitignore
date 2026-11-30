@@ -68,3 +68,4 @@ recordings/
 # Editor workspace file and workflow worktrees
 *.code-workspace
 .worktrees/
+/data/

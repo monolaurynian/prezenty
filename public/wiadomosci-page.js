@@ -845,6 +845,16 @@
                 .catch(() => showToast('Nie udało się załadować czatu grupowego', 'error'));
         }
 
+        // The picture of a named-group message (the server made the url and the size)
+        function photoHtml(m) {
+            if (!m.image) return '';
+            const alt = 'Zdjęcie od ' + m.senderName;
+            const w = Math.max(1, Math.round(Number(m.image.width)) || 1);
+            const h = Math.max(1, Math.round(Number(m.image.height)) || 1);
+            return `<button type="button" class="chat-photo" data-photo-url="${escapeHtml(m.image.url)}" data-alt="${escapeHtml(alt)}" aria-label="Powiększ: ${escapeHtml(alt)}">` +
+                `<img src="${escapeHtml(m.image.url)}" width="${w}" height="${h}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"></button>`;
+        }
+
         // A named group chat: everybody sees who writes. Same pipeline as the other
         // chats (reaction strips, GIFs, link previews, scroll only on news).
         function loadNamedGroupMessages() {
@@ -894,8 +904,9 @@
                         return `
                         <div class="chat-msg-row ${m.fromMe ? 'from-me' : 'from-them'}">
                             ${showName ? `<div class="chat-sender">${escapeHtml(m.senderName)}</div>` : ''}
-                            <div class="chat-bubble ${m.fromMe ? 'from-me' : 'from-them'}${gifBubbleClass(m.body)}">
-                                ${renderMessageBody(m.body)}
+                            <div class="chat-bubble ${m.fromMe ? 'from-me' : 'from-them'}${gifBubbleClass(m.body)}${m.image ? ' chat-bubble--photo' : ''}">
+                                ${photoHtml(m)}
+                                ${m.body ? (m.image ? '<div class="chat-photo-caption">' + renderMessageBody(m.body) + '</div>' : renderMessageBody(m.body)) : ''}
                                 <div id="lp-n${m.id}"></div>
                                 <div class="chat-time">${timeAgo(m.createdAt)}</div>
                             </div>
@@ -903,6 +914,13 @@
                         </div>`;
                     }).join('');
                     box.scrollTop = box.scrollHeight;
+                    // A picture that finishes loading can make the list taller: keep the newest
+                    // message in view, unless the person has started scrolling by themselves
+                    let following = true;
+                    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(name => box.addEventListener(name, () => { following = false; }, { once: true, passive: true }));
+                    box.querySelectorAll('.chat-photo img').forEach(img => {
+                        if (!img.complete) img.addEventListener('load', () => { if (following) box.scrollTop = box.scrollHeight; }, { once: true });
+                    });
                     hydrateKlipyGifs(box);
                     msgs.forEach(m => {
                         const url = firstUrlIn(m.body);
@@ -998,7 +1016,9 @@
                 input.style.height = 'auto';
                 input.style.height = Math.min(input.scrollHeight, 132) + 'px';
             }
-            const hasText = input.value.trim().length > 0;
+            // a picked picture can go without any text
+            const hasPhoto = inputId === 'replyBody' && !!(window.ChatPhotos && window.ChatPhotos.hasPending());
+            const hasText = input.value.trim().length > 0 || hasPhoto;
             const showGif = gifAvailable && !hasText;
             if (gif) gif.style.display = showGif ? '' : 'none';
             send.hidden = showGif;
@@ -1064,10 +1084,28 @@
             const input = document.getElementById('replyBody');
             const isOverride = typeof overrideBody === 'string';
             const body = isOverride ? overrideBody : input.value.trim();
-            if (!body || (!currentThreadId && !newChatTargetId)) return;
+            // A picture picked in a named group goes out with the typed text as its caption
+            const withPhoto = !isOverride && isNamedGroupId(currentThreadId) && !!(window.ChatPhotos && window.ChatPhotos.hasPending());
+            if ((!body && !withPhoto) || (!currentThreadId && !newChatTargetId)) return;
 
             sending = true;
             syncComposer();
+
+            if (withPhoto) {
+                window.ChatPhotos.send(currentThreadId, body)
+                    .then(({ ok, d }) => {
+                        if (ok && d.success) {
+                            input.value = '';
+                            lastChatSignature = null; // force re-render
+                            loadNamedGroupMessages();
+                        } else {
+                            showToast(d.error || 'Nie udało się wysłać zdjęcia', 'error');
+                        }
+                    })
+                    .catch(() => showToast('Błąd połączenia', 'error'))
+                    .finally(() => { sending = false; syncComposer(); });
+                return;
+            }
 
             // Named group chat branch
             if (isNamedGroupId(currentThreadId)) {

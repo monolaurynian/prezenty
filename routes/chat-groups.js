@@ -4,7 +4,9 @@
 const express = require('express');
 const router = express.Router();
 const { requireAuth } = require('../lib/auth');
+const multer = require('multer');
 const { getChatGroups, GroupError } = require('../lib/chat-groups');
+const { processUpload, uploadRateAllows, ImageError, MAX_UPLOAD_BYTES } = require('../lib/chat-images');
 const { reactionRateAllows } = require('../lib/chat');
 const { handleDbError, badRequest, forbidden, notFound } = require('../lib/http-errors');
 
@@ -35,6 +37,46 @@ router.post('/api/wiadomosci/groups/:id/messages', requireAuth, async (req, res)
     try {
         const result = await getChatGroups().send(req.session.userId, req.params.id, req.body && req.body.body);
         res.status(201).json({ success: true, id: result.id });
+    } catch (err) { fail(err, res); }
+});
+
+// A picture (JPG, PNG, WebP or GIF, up to 8 MB) with an optional caption. Members only; the upload
+// is not even read for anybody else. What is stored is a re-encoded WebP (see lib/chat-images.js).
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 4, fieldSize: 8 * 1024 }
+});
+router.post('/api/wiadomosci/groups/:id/images', requireAuth, async (req, res) => {
+    const groups = getChatGroups();
+    try { await groups.assertMember(req.session.userId, req.params.id); } catch (err) { return fail(err, res); }
+    if (!uploadRateAllows(req.session.userId)) return res.status(429).json({ error: 'Zbyt wiele zdjęć naraz. Odczekaj chwilę' });
+    upload.single('image')(req, res, async (uploadError) => {
+        if (uploadError) {
+            if (uploadError.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Zdjęcie jest za duże (max 8 MB)' });
+            return badRequest(res, 'Nie udało się odebrać zdjęcia');
+        }
+        if (!req.file) return badRequest(res, 'Wybierz zdjęcie');
+        try {
+            const image = await processUpload(req.file.buffer);
+            const result = await groups.sendImage(req.session.userId, req.params.id, image, req.body && req.body.caption);
+            res.status(201).json({ success: true, id: result.id });
+        } catch (err) {
+            if (err instanceof ImageError) return badRequest(res, err.message);
+            fail(err, res);
+        }
+    });
+});
+
+router.get('/api/wiadomosci/groups/:id/images/:messageId', requireAuth, async (req, res) => {
+    const messageId = Number(req.params.messageId);
+    if (!Number.isInteger(messageId) || messageId <= 0) return notFound(res, 'Nie znaleziono zdjęcia');
+    try {
+        const { file } = await getChatGroups().imageFile(req.session.userId, req.params.id, messageId);
+        // Always a WebP we made ourselves; a picture never changes, but only its members may keep it
+        res.set({ 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=31536000, immutable' });
+        res.sendFile(file, err => {
+            if (err && !res.headersSent) notFound(res, 'Nie znaleziono zdjęcia');
+        });
     } catch (err) { fail(err, res); }
 });
 

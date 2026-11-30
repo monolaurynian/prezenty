@@ -8,4 +8,5 @@ README.md
 coverage
 .DS_Store
 *.log
-*.zip 
+*.zip
+data

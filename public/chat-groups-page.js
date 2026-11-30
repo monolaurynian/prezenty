@@ -95,6 +95,7 @@
         const infoButton = document.getElementById('groupInfoBtn');
         if (infoButton) infoButton.style.display = current ? '' : 'none';
         const title = document.getElementById('chatTitle');
+        if (window.ChatPhotos) window.ChatPhotos.setGroup(current ? current.group.id : null);
         if (current && title) {
             title.textContent = '';
             const icon = el('i', 'fas fa-user-group');

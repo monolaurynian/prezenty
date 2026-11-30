@@ -25,6 +25,9 @@
 const { spawn, spawnSync } = require('child_process');
 const net = require('net');
 const path = require('path');
+const os = require('os');
+// where the demo server keeps group-chat pictures during a run (specs read it too)
+const E2E_IMAGES_DIR = path.join(os.tmpdir(), 'prezenty-e2e-chat-images');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const HEALTH_TIMEOUT_MS = 30000;
@@ -72,13 +75,18 @@ function killTree(child) {
 }
 
 async function spawnOnce(port) {
+    require('fs').rmSync(E2E_IMAGES_DIR, { recursive: true, force: true });   // pictures of an earlier run
     const env = Object.assign({}, process.env, {
         OFFLINE_MODE: 'true',
         NODE_ENV: 'development',
         HOST: '127.0.0.1',
         PORT: String(port),
         SESSION_SECRET: 'e2e-fixed-secret',
-        E2E: '1'
+        E2E: '1',
+        // group-chat pictures: a folder of their own, and no upload limit in the way of the tests
+        // (the limit itself is checked on the function in chat-group-images.spec.js)
+        CHAT_IMAGES_DIR: E2E_IMAGES_DIR,
+        CHAT_UPLOADS_PER_MINUTE: '10000'
     });
     delete env.DB_PASSWORD;
 
@@ -187,7 +195,7 @@ async function startDemoServer() {
     throw lastError;
 }
 
-module.exports = { startDemoServer, findFreePort, REPO_ROOT };
+module.exports = { startDemoServer, findFreePort, REPO_ROOT, E2E_IMAGES_DIR };
 
 // `npm run offline` - replaces the broken cross-env script. Runs the same
 // demo server in the foreground on PORT (default 3002) and pipes its output.

@@ -22,6 +22,16 @@ OUT="$DIR/prezenty_$STAMP.sql.gz"
 mariadb-dump --single-transaction --routines --default-character-set=utf8mb4 prezenty | gzip > "$OUT.tmp"
 mv "$OUT.tmp" "$OUT"
 find "$DIR" -name 'prezenty_*.sql.gz' -mtime +14 -delete
+# Pictures sent in the named group chats are files on disk, not rows in the dump,
+# so they get their own archive (skipped while nobody has sent a picture yet).
+IMAGES="${IMAGES_DIR:-/opt/prezenty/app/data/chat-images}"
+FILES=("$OUT")
+if [ -d "$IMAGES" ] && [ -n "$(ls -A "$IMAGES" 2>/dev/null)" ]; then
+  IMG_OUT="$DIR/prezenty_images_$STAMP.tar.gz"
+  tar -czf "$IMG_OUT.tmp" -C "$IMAGES" . && mv "$IMG_OUT.tmp" "$IMG_OUT"
+  FILES+=("$IMG_OUT")
+fi
+find "$DIR" -name 'prezenty_images_*.tar.gz' -mtime +14 -delete
 
 # ---- optional off-machine copy ----
 # shellcheck disable=SC1090
@@ -37,12 +47,14 @@ if [ -n "${BACKUP_BUCKET:-}" ]; then
     logger -t prezenty-backup "UPLOAD FAILED: could not read the Object Storage namespace: $(head -c 300 "$ERR" 2>/dev/null)"
     exit 1
   fi
-  if oci os object put --auth instance_principal --namespace-name "$NS" --bucket-name "$BACKUP_BUCKET" \
-      --file "$OUT" --name "prezenty/$(basename "$OUT")" --force >/dev/null 2>"$ERR"; then
-    rm -f "$ERR"
-    logger -t prezenty-backup "uploaded $(basename "$OUT") to bucket $BACKUP_BUCKET"
-  else
-    logger -t prezenty-backup "UPLOAD FAILED: $(head -c 300 "$ERR")"
-    exit 1
-  fi
+  for FILE in "${FILES[@]}"; do
+    if oci os object put --auth instance_principal --namespace-name "$NS" --bucket-name "$BACKUP_BUCKET" \
+        --file "$FILE" --name "prezenty/$(basename "$FILE")" --force >/dev/null 2>"$ERR"; then
+      rm -f "$ERR"
+      logger -t prezenty-backup "uploaded $(basename "$FILE") to bucket $BACKUP_BUCKET"
+    else
+      logger -t prezenty-backup "UPLOAD FAILED: $(head -c 300 "$ERR")"
+      exit 1
+    fi
+  done
 fi

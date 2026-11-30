@@ -149,6 +149,8 @@ restarts, and skips the broken commit until a newer one arrives.
   to see every request, then remove it again)
 - Restart: `sudo systemctl restart prezenty`
 - Restore a backup: `gunzip -c prezenty_<date>.sql.gz | sudo mariadb prezenty`
+  (pictures from the named group chats are in `prezenty_images_<date>.tar.gz`; see
+  DEPLOYMENT.md "Pictures in named groups")
 - Security updates install themselves (unattended-upgrades).
 
 ## After the move

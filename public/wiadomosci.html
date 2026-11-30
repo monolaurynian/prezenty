@@ -24,7 +24,7 @@
     <link href="app-theme.css?v=14" rel="stylesheet">
     <link href="chat-reactions.css?v=9" rel="stylesheet">
     <link href="gif-picker.css?v=12" rel="stylesheet">
-    <link href="wiadomosci-page.css?v=6" rel="stylesheet">
+    <link href="wiadomosci-page.css?v=7" rel="stylesheet">
     <script src="pluralize-pl.js"></script>
     <script src="notification-text.js?v=2"></script>
     <!-- Loaded in <head> (not at the end of <body>) so window.ChatReactions
@@ -124,7 +124,16 @@
                 <!-- Composer: a pill field that grows with the text, a purple GIF
                      pill (shown when GIFs are on) and a round send button that
                      appears once there is something to send -->
+                <!-- The picture picked for the next message (named groups only; chat-photos.js) -->
+                <div class="attach-preview" id="attachPreview" hidden>
+                    <img id="attachThumb" alt="Wybrane zdjęcie" width="56" height="56">
+                    <span class="attach-name" id="attachName"></span>
+                    <button type="button" class="attach-remove" id="attachRemove" aria-label="Usuń zdjęcie" title="Usuń zdjęcie">&times;</button>
+                </div>
                 <div class="composer" id="composer">
+                    <button type="button" class="composer-attach" id="attachBtn" hidden
+                        aria-label="Dodaj zdjęcie" title="Dodaj zdjęcie"></button>
+                    <input type="file" id="attachInput" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
                     <div class="composer-field">
                         <textarea id="replyBody" rows="1" placeholder="Napisz wiadomość..."
                             aria-label="Twoja wiadomość" maxlength="2000"></textarea>
@@ -213,8 +222,9 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="wiadomosci-page.js?v=15"></script>
-    <script src="chat-groups-page.js?v=1"></script>
+    <script src="wiadomosci-page.js?v=17"></script>
+    <script src="chat-photos.js?v=1"></script>
+    <script src="chat-groups-page.js?v=2"></script>
     <!-- Tells signed-in users when a new version is out (and refreshes
          their caches) so nobody has to clear the cache by hand -->
     <script src="update-checker.js" defer></script>

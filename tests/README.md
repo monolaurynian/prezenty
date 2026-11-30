@@ -44,6 +44,7 @@ One line each, alphabetical. All live in `tests/e2e/`.
 - `deploy-page` - the `/deploy` page and `lib/deploy-status.js` (quick)
 - `chat-emoji-picker`
 - `chat-groups` - named group chats: create, rename, add/remove/leave, mute, reactions, unread counts, hidden history for later joiners
+- `chat-group-images` - pictures in named groups: re-encoding (size, EXIF, GIF), members-only files, limits, the picture button, preview and viewer
 - `chat-reactions`
 - `composer-dock` - dock hide-on-scroll, entering add mode from a hidden dock,
   scroll position, reduced motion
