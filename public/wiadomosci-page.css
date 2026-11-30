@@ -332,6 +332,53 @@
         }
         .photo-viewer-close:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
         html.photo-viewer-open { overflow: hidden; }
+        /* ===== Polls (chat-polls.js) =====
+           A white card in the bubble, for your own polls too (the purple bubble would
+           make the options hard to read). The chosen option has a border and a tick
+           as well as the tint, so it does not rely on colour alone. */
+        .chat-bubble--poll { width: min(100%, 360px); max-width: 92%; background: #ffffff !important; border: 1px solid #e2e8f0 !important; }
+        .chat-bubble--poll.from-me, .chat-bubble--poll.from-me * { color: #2d3748 !important; }
+        .chat-bubble--poll.from-me .poll-hint, .chat-bubble--poll.from-me .poll-voters, .chat-bubble--poll.from-me .poll-foot,
+        .chat-bubble--poll.from-me .chat-time { color: #4a5568 !important; }
+        .chat-bubble--poll.from-me .poll-mark, .chat-bubble--poll.from-me .poll-close { color: #7B1FA2 !important; }
+        .poll { min-width: 0; text-align: left; }
+        .poll-question { font-weight: 700; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+        .poll-hint { margin: 2px 0 8px; font-size: 12px; color: #4a5568; }
+        .poll .poll-option {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            min-height: 44px;
+            margin: 0 0 4px;
+            padding: 8px 12px;
+            border: 1.5px solid #cfd4da;
+            border-radius: 12px;
+            background: #ffffff;
+            color: #2d3748;
+            font: inherit;
+            font-size: 14px;
+            text-align: left;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .poll .poll-option.is-mine { border-color: #7B1FA2; box-shadow: inset 0 0 0 1px #7B1FA2; }
+        .poll .poll-option:disabled { cursor: default; opacity: 1; }
+        .poll .poll-option:focus-visible, .poll .poll-close:focus-visible { outline: 2px solid #1E88E5; outline-offset: 2px; }
+        .poll-bar { position: absolute; top: 0; bottom: 0; left: 0; background: rgba(123, 31, 162, 0.14); transition: width 0.25s ease; }
+        .poll-mark, .poll-label, .poll-count { position: relative; }
+        .poll-mark { flex: none; width: 16px; font-weight: 700; color: #7B1FA2; }
+        .poll-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .poll-count { flex: none; font-weight: 700; }
+        .poll-voters { margin: -2px 4px 6px; font-size: 12px; color: #4a5568; overflow-wrap: anywhere; }
+        .poll-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 6px; font-size: 12px; color: #4a5568; }
+        .poll .poll-close { min-height: 32px; padding: 4px; border: 0; background: none; color: #7B1FA2; font-weight: 600; text-decoration: underline; cursor: pointer; }
+        .poll-form-row { display: flex; gap: 8px; margin-bottom: 8px; }
+        .poll-form-row .form-control { flex: 1; min-width: 0; }
+        .poll-form-remove { flex: none; width: 44px; border: 1px solid #cfd4da; border-radius: 8px; background: #ffffff; color: #2d3748; font-size: 22px; line-height: 1; cursor: pointer; }
+        .poll-form-remove[hidden] { display: none; }
+        @media (prefers-reduced-motion: reduce) { .poll-bar { transition: none; } }
         @media (prefers-reduced-motion: reduce) {
             .composer-field, .composer-send { transition: none; }
         }
@@ -359,7 +406,7 @@
         .chat-sender { align-self: flex-start; margin: 4px 0 -2px 6px; font-size: 12px; font-weight: 700; color: #4a5568; }
         .thread-row.thread-row--named .thread-who i { color: #7B1FA2; margin-right: 4px; }
         .thread-muted { color: #6b7280 !important; margin-left: 6px; font-size: 12px; }
-        .group-title-count { margin-left: 8px; font-weight: 400; font-size: 12px; color: #4a5568; }
+        .group-title-count { margin-left: 8px; font-weight: 400; font-size: 12px; color: #4a5568; white-space: nowrap; }
         .group-picker { max-height: 240px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px 10px; }
         .group-picker-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; margin: 0; cursor: pointer; color: #2d3748; }
         .group-picker-row input { width: 20px; height: 20px; flex: none; accent-color: #7B1FA2; }

@@ -9,12 +9,22 @@
         // Separate signature for reactions: when only those changed we
         // repaint the chip strips in place, so the chat never scroll-jumps
         let lastReactionSignature = null;
+        let lastPollSignature = null;   // what the poll cards last showed
 
         // Safe stand-in if chat-reactions.js fails to load (stale cache) -
         // the chat keeps working, just without reaction UI
         const reactionsApi = window.ChatReactions || {
             ingest: () => '', strip: () => '', refreshStrips: () => {}, reset: () => {}, setScope: () => {}
         };
+        // Poll cards (chat-polls.js). Without it a poll shows as its plain text ("📊 question").
+        const pollsApi = window.ChatPolls || { html: () => '', signature: () => '', repaint: () => {} };
+
+        // Fetch the open conversation again. After sending something it also goes to the newest message;
+        // after a vote it stays where it is (the cards repaint in place).
+        function reloadConversation(forceScroll) {
+            if (forceScroll) lastChatSignature = null;
+            loadThreadMessages();
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
             fetch('/api/auth')
@@ -294,7 +304,9 @@
                 }
             };
             scrollIntoClear();
-            requestAnimationFrame(() => { scrollIntoClear(); setTimeout(scrollIntoClear, 120); });
+            // The page's extra bottom room grows over 0.3 s (the body's padding transition), and a long
+            // conversation needs all of it before the page can scroll far enough: check again after it
+            requestAnimationFrame(() => { scrollIntoClear(); setTimeout(scrollIntoClear, 120); setTimeout(scrollIntoClear, 380); });
         }
 
         // The message body for a picked GIF, or null (with a toast) if the
@@ -499,9 +511,11 @@
             newChatTargetId = null;
             lastChatSignature = null;
             lastReactionSignature = null;
+            lastPollSignature = null;
             reactionsApi.reset();
             // Group messages live in their own id space and endpoint
             reactionsApi.setScope(threadId === 'group' ? 'group' : (isNamedGroupId(threadId) ? threadId : 'thread'));
+            if (window.ChatPolls) window.ChatPolls.setThread(threadId);
             if (pushHistory) {
                 history.pushState({ rozmowa: threadId }, '', '/wiadomosci?rozmowa=' + threadId);
             }
@@ -534,9 +548,11 @@
             newChatTargetId = targetUserId;
             lastChatSignature = null;
             lastReactionSignature = null;
+            lastPollSignature = null;
             reactionsApi.reset();
             reactionsApi.setScope('thread');
             if (window.ChatGroups) window.ChatGroups.setCurrent(null);
+            if (window.ChatPolls) window.ChatPolls.setThread(null);
             document.getElementById('listView').style.display = 'none';
             document.getElementById('chatView').style.display = 'block';
             syncComposer();
@@ -567,9 +583,11 @@
             newChatTargetId = null;
             lastChatSignature = null;
             lastReactionSignature = null;
+            lastPollSignature = null;
             reactionsApi.reset();
             reactionsApi.setScope('thread');
             if (window.ChatGroups) window.ChatGroups.setCurrent(null);
+            if (window.ChatPolls) window.ChatPolls.setThread(null);
             document.getElementById('deleteThreadBtn').style.display = 'none';
             document.getElementById('chatView').style.display = 'none';
             document.getElementById('listView').style.display = 'block';
@@ -813,6 +831,7 @@
                     const rsig = reactionsApi.ingest(ordered);
 
                     const sig = 'group:' + ordered.length + ':' + (ordered.length ? ordered[ordered.length - 1].id : 0);
+                    const psig = pollsApi.signature(ordered);
                     if (sig === lastChatSignature) {
                         // Same messages, different reactions: repaint only
                         // the chip strips (no scroll jump, previews stay)
@@ -820,14 +839,20 @@
                             lastReactionSignature = rsig;
                             reactionsApi.refreshStrips();
                         }
+                        // Same for the poll cards after a vote
+                        if (psig !== lastPollSignature) {
+                            lastPollSignature = psig;
+                            pollsApi.repaint(box, ordered);
+                        }
                         return;
                     }
                     lastChatSignature = sig;
                     lastReactionSignature = rsig;
+                    lastPollSignature = psig;
                     box.innerHTML = ordered.map(m => `
                         <div class="chat-msg-row ${m.isOwn ? 'from-me' : 'from-them'}">
-                            <div class="chat-bubble ${m.isOwn ? 'from-me' : 'from-them'}${gifBubbleClass(m.body)}">
-                                ${renderMessageBody(m.body)}
+                            <div class="chat-bubble ${m.isOwn ? 'from-me' : 'from-them'}${m.poll ? ' chat-bubble--poll' : gifBubbleClass(m.body)}">
+                                ${m.poll ? pollsApi.html(m.poll) : renderMessageBody(m.body)}
                                 <div id="lp-g${m.id}"></div>
                                 <div class="chat-time">${timeAgo(m.created_at)}</div>
                             </div>
@@ -837,7 +862,7 @@
                     box.scrollTop = box.scrollHeight;
                     hydrateKlipyGifs(box);
                     ordered.forEach(m => {
-                        const url = firstUrlIn(m.body);
+                        const url = m.poll ? null : firstUrlIn(m.body);
                         if (url) loadLinkPreview(url, 'lp-g' + m.id);
                     });
                     if (typeof updateMessagesBadge === 'function') updateMessagesBadge();
@@ -879,15 +904,22 @@
                     const rsig = reactionsApi.ingest(msgs);
 
                     const sig = groupId + ':' + msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : 0);
+                    const psig = pollsApi.signature(msgs);
                     if (sig === lastChatSignature) {
                         if (rsig !== lastReactionSignature) {
                             lastReactionSignature = rsig;
                             reactionsApi.refreshStrips();
                         }
+                        // a vote: repaint the poll cards in place
+                        if (psig !== lastPollSignature) {
+                            lastPollSignature = psig;
+                            pollsApi.repaint(box, msgs);
+                        }
                         return;
                     }
                     lastChatSignature = sig;
                     lastReactionSignature = rsig;
+                    lastPollSignature = psig;
 
                     if (!msgs.length) {
                         box.innerHTML = `
@@ -904,9 +936,9 @@
                         return `
                         <div class="chat-msg-row ${m.fromMe ? 'from-me' : 'from-them'}">
                             ${showName ? `<div class="chat-sender">${escapeHtml(m.senderName)}</div>` : ''}
-                            <div class="chat-bubble ${m.fromMe ? 'from-me' : 'from-them'}${gifBubbleClass(m.body)}${m.image ? ' chat-bubble--photo' : ''}">
-                                ${photoHtml(m)}
-                                ${m.body ? (m.image ? '<div class="chat-photo-caption">' + renderMessageBody(m.body) + '</div>' : renderMessageBody(m.body)) : ''}
+                            <div class="chat-bubble ${m.fromMe ? 'from-me' : 'from-them'}${m.poll ? ' chat-bubble--poll' : gifBubbleClass(m.body)}${m.image ? ' chat-bubble--photo' : ''}">
+                                ${m.poll ? pollsApi.html(m.poll) : photoHtml(m)}
+                                ${m.poll ? '' : (m.body ? (m.image ? '<div class="chat-photo-caption">' + renderMessageBody(m.body) + '</div>' : renderMessageBody(m.body)) : '')}
                                 <div id="lp-n${m.id}"></div>
                                 <div class="chat-time">${timeAgo(m.createdAt)}</div>
                             </div>
@@ -923,7 +955,7 @@
                     });
                     hydrateKlipyGifs(box);
                     msgs.forEach(m => {
-                        const url = firstUrlIn(m.body);
+                        const url = m.poll ? null : firstUrlIn(m.body);
                         if (url) loadLinkPreview(url, 'lp-n' + m.id);
                     });
                     if (typeof updateMessagesBadge === 'function') updateMessagesBadge();

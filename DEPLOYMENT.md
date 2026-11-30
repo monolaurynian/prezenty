@@ -259,3 +259,10 @@ A picture button next to the field (named groups only; the anonymous chats have 
 - **Backups:** `deploy/oracle/backup.sh` now also writes `prezenty_images_<date>.tar.gz` next to the database dump (kept 14 days, uploaded to the bucket too when that is switched on). `IMAGES_DIR` in `/etc/prezenty/backup.env` overrides the folder. To restore: `sudo tar -xzf prezenty_images_<date>.tar.gz -C /opt/prezenty/app/data/chat-images` and make it owned by `prezenty`.
 - **Limits:** 12 pictures a minute per person (`CHAT_UPLOADS_PER_MINUTE` changes it). When the last person leaves a group, its pictures are deleted from disk.
 - **Columns:** `chat_group_messages` gets `image`, `image_w` and `image_h` automatically on first use after this update.
+
+### Polls in the group chats
+A poll button (bar-chart icon) in the header of every named group and of the anonymous group chat; the one-to-one chats have none. A question of up to 200 characters and 2 to 8 options (100 characters each), one answer by default or several if the creator ticks it. A vote can be changed or taken back; only the creator closes the poll; no deadline.
+- **Named groups:** the card shows who voted for what (current members only; someone who leaves takes their votes with them). People added later do not see earlier polls and cannot vote on them.
+- **Anonymous group:** counts only. The server stores who voted so nobody votes twice, but never sends it, and the card says "Głosy są anonimowe". The creator is not shown to others either; the server only uses it to let that person close the poll.
+- **How it is stored:** a poll is an ordinary chat message ("📊 question", so lists and push read well) plus rows in `chat_polls`, `chat_poll_options` and `chat_poll_votes`, which are created automatically on first use. `scope` is `gN` for a named group or `group` for the anonymous room. Nothing to run on deploy.
+- **Push:** a new poll is pushed like a message; votes and closing are not.

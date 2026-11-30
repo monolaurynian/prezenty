@@ -17,6 +17,8 @@ const { linkPreviewCache, LINK_PREVIEW_TTL, isSafePreviewUrl, extractMeta, fetch
 const { demoChat, demoThreadMessages, demoIsParticipant, demoOtherLabel, demoThreadList, demoUnreadCount, demoReactionRows, demoThreadReactionRows, demoReactionToggle, demoGroup, demoGroupMessages, demoGroupReactionRows, demoGroupAllReactionRows, demoGroupReactionToggle, demoGroupAddMessage } = require('../lib/demo-data');
 const { sendNotificationToUsers } = require('../lib/push');
 const { getChatGroups } = require('../lib/chat-groups');
+const { getPolls, PollError } = require('../lib/chat-polls');
+const GROUP_POLL_SCOPE = 'group';   // the anonymous shared room
 const { gifConfig } = require('../lib/gif');
 const { gifPreviewText } = require('../public/gif-message');
 
@@ -504,11 +506,17 @@ router.post('/api/wiadomosci/messages/:messageId/reactions', requireAuth, async 
 router.get('/api/wiadomosci/group', requireAuth, async (req, res) => {
     if (DEMO_MODE) {
         const reactionsByMessage = groupReactionsByMessage(demoGroupAllReactionRows(req.session.userId));
-        return res.json({
-            messages: demoGroupMessages(req.session.userId).map(m => Object.assign({}, m, {
-                reactions: reactionsByMessage.get(Number(m.id)) || []
-            }))
-        });
+        try {
+            const demoMessages = demoGroupMessages(req.session.userId);
+            // Polls here show counts only, never who voted
+            const pollViews = await getPolls().viewsFor(GROUP_POLL_SCOPE, demoMessages.map(m => Number(m.id)), req.session.userId);
+            return res.json({
+                messages: demoMessages.map(m => Object.assign({}, m, {
+                    poll: pollViews.get(Number(m.id)) || null,
+                    reactions: reactionsByMessage.get(Number(m.id)) || []
+                }))
+            });
+        } catch (err) { return handleDbError(err, res, 'Błąd podczas pobierania czatu grupowego'); }
     }
     const userId = req.session.userId;
     try {
@@ -533,11 +541,14 @@ router.get('/api/wiadomosci/group', requireAuth, async (req, res) => {
             reactionsByMessage = groupReactionsByMessage(reactionRows);
         }
 
+        // Polls: counts only, never who voted (no `names`)
+        const pollViews = await getPolls().viewsFor(GROUP_POLL_SCOPE, rows.map(row => Number(row.id)), userId);
         const messages = rows.map(row => ({
             id: row.id,
             body: row.body,
             created_at: row.created_at,
             isOwn: row.sender_user_id === userId,
+            poll: pollViews.get(Number(row.id)) || null,
             // Aggregate only: [{ emoji, count, mine }]
             reactions: reactionsByMessage.get(Number(row.id)) || []
         }));
@@ -585,6 +596,59 @@ router.post('/api/wiadomosci/group', requireAuth, async (req, res) => {
     } catch (err) {
         return handleDbError(err, res, 'Błąd podczas wysyłania wiadomości');
     }
+});
+
+// ---- Polls in the anonymous group (lib/chat-polls.js) ----
+// Counts only: nobody, not even the person who made the poll, is ever shown who voted
+// for what or who asked. The author's id is kept so only they can close the poll.
+function pollFail(err, res) {
+    if (err instanceof PollError) {
+        if (err.code === 'not_found') return notFound(res, err.message);
+        if (err.code === 'forbidden') return forbidden(res, err.message);
+        return badRequest(res, err.message);
+    }
+    return handleDbError(err, res, 'Błąd ankiety');
+}
+
+router.post('/api/wiadomosci/group/polls', requireAuth, async (req, res) => {
+    const userId = req.session.userId;
+    try {
+        const polls = getPolls();
+        const clean = polls.clean(req.body || {});
+        const body = polls.pollMessageBody(clean.question);
+        let messageId;
+        if (DEMO_MODE) {
+            messageId = demoGroupAddMessage(userId, body).id;
+        } else {
+            await ensureAnonMessageTables();
+            const [result] = await pool.execute('INSERT INTO group_chat_messages (sender_user_id, body) VALUES (?, ?)', [userId, body]);
+            messageId = result.insertId;
+            await pool.execute(
+                'INSERT INTO group_chat_read (user_id, last_read_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE last_read_id = GREATEST(last_read_id, VALUES(last_read_id))',
+                [userId, messageId]
+            );
+        }
+        await polls.create(GROUP_POLL_SCOPE, messageId, userId, clean);
+        if (!DEMO_MODE) sendNotificationToUsers(userId, '👥 Czat grupowy', body.slice(0, 100), { url: '/wiadomosci?rozmowa=group', isGroup: true }).catch(() => {});
+        res.status(201).json({ success: true, id: messageId });
+    } catch (err) { pollFail(err, res); }
+});
+
+router.post('/api/wiadomosci/group/polls/:pollId/votes', requireAuth, async (req, res) => {
+    if (!reactionRateAllows(req.session.userId)) return res.status(429).json({ error: 'Zbyt wiele kliknięć. Odczekaj chwilę' });
+    try {
+        const polls = getPolls();
+        await polls.vote(await polls.get(GROUP_POLL_SCOPE, Number(req.params.pollId)), req.session.userId, req.body && req.body.optionIds);
+        res.json({ success: true });
+    } catch (err) { pollFail(err, res); }
+});
+
+router.post('/api/wiadomosci/group/polls/:pollId/close', requireAuth, async (req, res) => {
+    try {
+        const polls = getPolls();
+        await polls.close(await polls.get(GROUP_POLL_SCOPE, Number(req.params.pollId)), req.session.userId);
+        res.json({ success: true });
+    } catch (err) { pollFail(err, res); }
 });
 
 // POST /api/wiadomosci/group/messages/:messageId/reactions - toggle an

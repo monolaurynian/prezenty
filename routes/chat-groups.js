@@ -7,10 +7,16 @@ const { requireAuth } = require('../lib/auth');
 const multer = require('multer');
 const { getChatGroups, GroupError } = require('../lib/chat-groups');
 const { processUpload, uploadRateAllows, ImageError, MAX_UPLOAD_BYTES } = require('../lib/chat-images');
+const { PollError } = require('../lib/chat-polls');
 const { reactionRateAllows } = require('../lib/chat');
 const { handleDbError, badRequest, forbidden, notFound } = require('../lib/http-errors');
 
 function fail(err, res) {
+    if (err instanceof PollError) {
+        if (err.code === 'not_found') return notFound(res, err.message);
+        if (err.code === 'forbidden') return forbidden(res, err.message);
+        return badRequest(res, err.message);
+    }
     if (err instanceof GroupError) {
         if (err.code === 'not_found') return notFound(res, err.message);
         if (err.code === 'forbidden') return forbidden(res, err.message);
@@ -77,6 +83,28 @@ router.get('/api/wiadomosci/groups/:id/images/:messageId', requireAuth, async (r
         res.sendFile(file, err => {
             if (err && !res.headersSent) notFound(res, 'Nie znaleziono zdjęcia');
         });
+    } catch (err) { fail(err, res); }
+});
+
+// Polls (lib/chat-polls.js). Here the votes are shown with names.
+router.post('/api/wiadomosci/groups/:id/polls', requireAuth, async (req, res) => {
+    try {
+        const result = await getChatGroups().createPoll(req.session.userId, req.params.id, req.body || {});
+        res.status(201).json({ success: true, id: result.id });
+    } catch (err) { fail(err, res); }
+});
+router.post('/api/wiadomosci/groups/:id/polls/:pollId/votes', requireAuth, async (req, res) => {
+    // Same per-person tap limit as the reactions
+    if (!reactionRateAllows(req.session.userId)) return res.status(429).json({ error: 'Zbyt wiele kliknięć. Odczekaj chwilę' });
+    try {
+        await getChatGroups().votePoll(req.session.userId, req.params.id, Number(req.params.pollId), req.body && req.body.optionIds);
+        res.json({ success: true });
+    } catch (err) { fail(err, res); }
+});
+router.post('/api/wiadomosci/groups/:id/polls/:pollId/close', requireAuth, async (req, res) => {
+    try {
+        await getChatGroups().closePoll(req.session.userId, req.params.id, Number(req.params.pollId));
+        res.json({ success: true });
     } catch (err) { fail(err, res); }
 });
 
