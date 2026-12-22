@@ -67,10 +67,14 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
         }
 
+        #cumulativeProgressSection {
+            padding: 24px;
+        }
+
         .cumulative-progress-title {
             color: #2d3748;
             font-weight: 700;
-            margin-bottom: 16px;
+            margin-bottom: 12px;
             text-align: center;
             font-size: 1rem;
         }
@@ -78,7 +82,7 @@
         .cumulative-progress-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
+            gap: 12px;
         }
 
         .cumulative-progress-card {
@@ -86,10 +90,10 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 16px;
+            gap: 8px;
             min-width: 0;
-            min-height: 250px;
-            padding: 20px 16px;
+            min-height: 180px;
+            padding: 12px;
             border-radius: 14px;
             background: rgba(255, 255, 255, 0.62);
             border: 1px solid rgba(45, 55, 72, 0.08);
@@ -97,7 +101,7 @@
 
         .cumulative-progress-track {
             position: relative;
-            width: min(100%, 152px);
+            width: min(100%, 116px);
             aspect-ratio: 1;
         }
 
@@ -138,7 +142,7 @@
             display: grid;
             place-items: center;
             color: #43A047;
-            font-size: 30px;
+            font-size: 24px;
             font-weight: 700;
         }
 
@@ -150,10 +154,10 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            gap: 6px;
             color: #2d3748;
             font-weight: 600;
-            font-size: 15px;
+            font-size: 14px;
             text-align: center;
         }
 
@@ -189,6 +193,10 @@
         }
 
         @media (max-width: 768px) {
+            #cumulativeProgressSection {
+                padding: 16px;
+            }
+
             .stats-container {
                 padding: 20px;
                 margin: 14px auto;
@@ -265,6 +273,9 @@
             color: #2d3748;
             font-size: 12px;
         }        @media (max-width: 480px) {
+            #cumulativeProgressSection {
+                padding: 12px;
+            }
             /* Less nested horizontal padding so the text gets the width */
             .stats-container {
                 padding: 16px 12px;
