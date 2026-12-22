@@ -36,14 +36,22 @@
             const totalBought = cumulativeStats.boughtPresents || 0;
             const totalReserved = cumulativeStats.reservedPresents || 0;
 
-            const boughtPercent = totalPresents > 0 ? Math.round((totalBought / totalPresents) * 100) : 0;
-            const reservedPercent = totalPresents > 0 ? Math.round((totalReserved / totalPresents) * 100) : 0;
+            const boughtPercent = totalPresents > 0
+                ? Math.min(100, Math.max(0, Math.round((totalBought / totalPresents) * 100)))
+                : 0;
+            const reservedPercent = totalPresents > 0
+                ? Math.min(100, Math.max(0, Math.round((totalReserved / totalPresents) * 100)))
+                : 0;
 
-            document.getElementById('boughtStats').textContent = `${totalBought}/${totalPresents}`;
-            document.getElementById('boughtProgressBar').style.width = `${boughtPercent}%`;
+            document.getElementById('boughtStats').textContent = `${boughtPercent}%`;
+            const boughtProgressBar = document.getElementById('boughtProgressBar');
+            boughtProgressBar.style.width = `${boughtPercent}%`;
+            boughtProgressBar.parentElement.setAttribute('aria-valuenow', boughtPercent);
 
-            document.getElementById('reservedStats').textContent = `${totalReserved}/${totalPresents}`;
-            document.getElementById('reservedProgressBar').style.width = `${reservedPercent}%`;
+            document.getElementById('reservedStats').textContent = `${reservedPercent}%`;
+            const reservedProgressBar = document.getElementById('reservedProgressBar');
+            reservedProgressBar.style.width = `${reservedPercent}%`;
+            reservedProgressBar.parentElement.setAttribute('aria-valuenow', reservedPercent);
         }
 
         // Profile card removed from homepage - this now renders the small

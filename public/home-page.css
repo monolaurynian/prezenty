@@ -67,6 +67,88 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
         }
 
+        .cumulative-progress-title {
+            color: #2d3748;
+            font-weight: 700;
+            margin-bottom: 16px;
+            text-align: center;
+            font-size: 1rem;
+        }
+
+        .cumulative-progress-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .cumulative-progress-card {
+            min-width: 0;
+            padding: 16px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.62);
+            border: 1px solid rgba(45, 55, 72, 0.08);
+        }
+
+        .cumulative-progress-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .cumulative-progress-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            min-width: 0;
+            color: #2d3748;
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .cumulative-progress-label i {
+            flex-shrink: 0;
+            margin-top: 3px;
+            color: #43A047;
+        }
+
+        .cumulative-progress-card:nth-child(2) .cumulative-progress-label i {
+            color: #EF6C00;
+        }
+
+        .cumulative-progress-value {
+            flex-shrink: 0;
+            color: #43A047;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .cumulative-progress-value-reserved {
+            color: #EF6C00;
+        }
+
+        .cumulative-progress-track {
+            height: 14px;
+            overflow: hidden;
+            border-radius: 10px;
+            background: #e4e6e9;
+        }
+
+        .cumulative-progress-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .cumulative-progress-fill-bought {
+            background: linear-gradient(90deg, #4CAF50, #45a049);
+        }
+
+        .cumulative-progress-fill-reserved {
+            background: linear-gradient(90deg, #FF9800, #F57C00);
+        }
+
         /* Inner rounded cards (accordions) must not hug the container's
            own rounded bottom edge */
         .stats-container > .accordion:last-child,

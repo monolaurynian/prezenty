@@ -52,6 +52,25 @@ async function mockHome(page) {
 }
 
 test.describe('home: a name opens all that person\'s presents', () => {
+    test('cumulative progress shows percentages in two side-by-side charts', async ({ page }) => {
+        await page.route('**/api/leaderboard', route => route.fulfill({
+            status: 200, contentType: 'application/json',
+            body: JSON.stringify({ users: [], cumulativeStats: { totalPresents: 8, boughtPresents: 3, reservedPresents: 2 } })
+        }));
+        await mockHome(page);
+        await page.goto('/');
+
+        await expect(page.locator('#boughtStats')).toHaveText('38%');
+        await expect(page.locator('#reservedStats')).toHaveText('25%');
+        await expect(page.locator('.cumulative-progress-track').nth(0)).toHaveAttribute('aria-valuenow', '38');
+        await expect(page.locator('.cumulative-progress-track').nth(1)).toHaveAttribute('aria-valuenow', '25');
+
+        const bought = await page.locator('#boughtProgressBar').boundingBox();
+        const reserved = await page.locator('#reservedProgressBar').boundingBox();
+        expect(bought.x).toBeLessThan(reserved.x);
+        expect(Math.abs(bought.y - reserved.y)).toBeLessThan(1);
+    });
+
     test('every present of the person, grouped by status, nobody named', async ({ page }) => {
         await mockHome(page);
         await page.goto('/');
