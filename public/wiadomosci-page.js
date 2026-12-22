@@ -1130,6 +1130,7 @@
                             input.value = '';
                             lastChatSignature = null; // force re-render
                             loadNamedGroupMessages();
+                            if (window.Csat) window.Csat.ask('message_sent');
                         } else {
                             showToast(d.error || 'Nie udało się wysłać zdjęcia', 'error');
                         }
@@ -1153,6 +1154,7 @@
                             if (!isOverride) { input.value = ''; syncComposer(); } // a GIF leaves the typed draft alone
                             lastChatSignature = null; // force re-render
                             loadNamedGroupMessages();
+                            if (window.Csat) window.Csat.ask('message_sent');
                         } else {
                             showToast(d.error || 'Nie udało się wysłać', 'error');
                         }
@@ -1175,6 +1177,7 @@
                             if (!isOverride) { input.value = ''; syncComposer(); } // a GIF leaves the typed draft alone
                             lastChatSignature = null; // force re-render
                             loadGroupMessages();
+                            if (window.Csat) window.Csat.ask('message_sent');
                         } else {
                             showToast(d.error || 'Nie udało się wysłać', 'error');
                         }
@@ -1208,6 +1211,7 @@
                             history.replaceState({ rozmowa: d.threadId }, '', '/wiadomosci?rozmowa=' + d.threadId);
                         }
                         loadThreadMessages();
+                        if (window.Csat) window.Csat.ask('message_sent');
                     } else {
                         showToast(d.error || 'Nie udało się wysłać', 'error');
                     }

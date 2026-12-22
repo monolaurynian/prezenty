@@ -1,15 +1,17 @@
 // CSAT popup: "Jak oceniasz Prezenty?" with five faces. One tap sends the
 // score; an optional comment can follow. Pages call
-//   window.Csat.ask('reserve' | 'bought')
-// after a meaningful action. The server decides whether this person is due
-// (at most once every 30 days; "Później" waits 3 days; "Nie pytaj więcej"
-// stops it) - see lib/csat.js. The popup is offered at most once per page
-// load, a few seconds after the action (so the "Cofnij" toast stays clear),
-// and never on top of another dialog.
+//   window.Csat.ask('reserve' | 'bought' | 'present_added' | 'message_sent')
+// after a meaningful action, or window.Csat.open('manual') on explicit user
+// click (and ?csat=1 opens it on page load). The server decides whether this
+// person is due (at most once every 30 days; "Później" waits 1 day;
+// "Nie pytaj więcej" stops it) - see lib/csat.js. The popup is shown at most
+// once per page load via ask(), a moment after the action (so the "Cofnij"
+// toast stays clear), and waits if another dialog or hidden tab blocks it.
 (function () {
     'use strict';
 
-    const SHOW_AFTER_MS = 4000;
+    const SHOW_AFTER_MS = 2000;
+    const RETRY_INTERVAL_MS = 1000;
     const FACES = [
         { score: 1, emoji: '😠', label: 'Bardzo słabo' },
         { score: 2, emoji: '🙁', label: 'Słabo' },
@@ -18,7 +20,11 @@
         { score: 5, emoji: '😍', label: 'Świetnie' }
     ];
 
-    let asked = false;          // one check per page load
+    let shown = false;          // ask() shows at most once per page load
+    let pending = false;        // a status fetch or delay timer is in flight
+    let waitingTrigger = null;  // due trigger waiting for a modal/hidden tab to clear
+    let retryTimer = null;
+    let visibilityBound = false;
     let overlay = null;
     let previousFocus = null;
     let answerId = null;
@@ -102,6 +108,7 @@
             .then(data => {
                 if (!data) return;
                 answerId = data.id;
+                document.dispatchEvent(new CustomEvent('csat:answered'));
                 const comment = overlay.querySelector('#csatComment');
                 comment.placeholder = score <= 3 ? 'Co możemy poprawić?' : 'Co Ci się podoba?';
                 showStep('thanks');
@@ -175,7 +182,7 @@
         const laterButton = node('button', 'csat-link', 'Później');
         laterButton.type = 'button';
         laterButton.addEventListener('click', later);
-        const neverButton = node('button', 'csat-link', 'Nie pytaj więcej');
+        const neverButton = node('button', 'csat-link csat-link-subtle', 'Nie pytaj więcej');
         neverButton.type = 'button';
         neverButton.addEventListener('click', never);
         actions.appendChild(laterButton);
@@ -216,33 +223,114 @@
         card.appendChild(thanks);
 
         root.appendChild(card);
-        // A tap outside the card is "Później"
+        // Only dismiss on backdrop tap after answering, so accidental taps
+        // don't snooze the survey before the user picks an option
         root.addEventListener('click', event => {
-            if (event.target === root) (answerId !== null ? close() : later());
+            if (event.target === root && answerId !== null) close();
         });
         return root;
     }
 
+    function onVisibilityChange() {
+        if (!document.hidden && waitingTrigger) tryShow(waitingTrigger);
+    }
+
+    function stopWaiting() {
+        waitingTrigger = null;
+        if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
+        if (visibilityBound) {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            visibilityBound = false;
+        }
+    }
+
+    function scheduleRetry(trigger) {
+        waitingTrigger = trigger;
+        if (!visibilityBound) {
+            document.addEventListener('visibilitychange', onVisibilityChange);
+            visibilityBound = true;
+        }
+        if (!retryTimer) {
+            retryTimer = setInterval(() => {
+                if (!waitingTrigger) { stopWaiting(); return; }
+                tryShow(waitingTrigger);
+            }, RETRY_INTERVAL_MS);
+        }
+    }
+
+    function tryShow(trigger) {
+        if (shown || overlay) { stopWaiting(); return; }
+        if (document.hidden || anotherDialogIsOpen()) {
+            scheduleRetry(trigger);
+            return;
+        }
+        show(trigger);
+    }
+
     function show(trigger) {
-        if (overlay || document.hidden || anotherDialogIsOpen()) return;
+        if (overlay || document.hidden || anotherDialogIsOpen()) return false;
+        stopWaiting();
+        pending = false;
+        shown = true;
         previousFocus = document.activeElement;
         answerId = null;
         overlay = build(trigger);
         document.body.appendChild(overlay);
         document.addEventListener('keydown', onKeydown, true);
         overlay.querySelector('.csat-card').focus();
+        return true;
     }
 
     function ask(trigger) {
-        if (asked) return;
-        asked = true;
+        if (shown || pending || waitingTrigger) return;
+        pending = true;
         fetch('/api/csat/status', { credentials: 'same-origin', cache: 'no-store' })
             .then(response => (response.ok ? response.json() : null))
             .then(status => {
-                if (status && status.show) setTimeout(() => show(trigger), SHOW_AFTER_MS);
+                if (status && status.show) {
+                    setTimeout(() => {
+                        pending = false;
+                        tryShow(trigger);
+                    }, SHOW_AFTER_MS);
+                } else {
+                    pending = false;
+                }
             })
-            .catch(() => { /* the survey must never get in the way */ });
+            .catch(() => {
+                pending = false;
+                /* the survey must never get in the way */
+            });
     }
 
-    window.Csat = { ask: ask, _show: show };
+    // Explicit user open (e.g. Settings button or ?csat=1): no delay
+    function open(trigger) {
+        return fetch('/api/csat/status', { credentials: 'same-origin', cache: 'no-store' })
+            .then(response => (response.ok ? response.json() : null))
+            .then(status => {
+                if (status && status.show) return show(trigger || 'manual');
+                return false;
+            })
+            .catch(() => false);
+    }
+
+    // Deep link support (?csat=1) for announcements/push notifications
+    function checkDeepLink() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('csat') !== '1') return;
+            params.delete('csat');
+            const query = params.toString();
+            const cleanUrl = window.location.pathname + (query ? '?' + query : '') + window.location.hash;
+            window.history.replaceState(null, '', cleanUrl);
+            open('manual');
+        } catch (e) { /* ignore */ }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', checkDeepLink);
+    } else {
+        checkDeepLink();
+    }
+
+    window.Csat = { ask: ask, open: open, _show: show };
 })();

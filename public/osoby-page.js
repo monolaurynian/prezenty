@@ -166,7 +166,10 @@
         function deleteAbandoned(presentId) {
             const p = abandonedPresents.find(x => x.id === presentId);
             const label = p && !p.masked ? `"${p.title}"` : 'ten prezent';
-            if (!confirm(`Usunąć ${label}? Tej operacji nie można cofnąć.`)) return;
+            const warning = p && !p.masked && p.bought
+                ? 'Uwaga: ten prezent jest już oznaczony jako kupiony.'
+                : 'Uwaga: ktoś mógł już go kupić.';
+            if (!confirm(`Usunąć ${label}? Tej operacji nie można cofnąć.\n\n${warning}`)) return;
             fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
                 .then(r => r.json())
                 .then(d => {
@@ -265,7 +268,7 @@
         function deletePresent(presentId) {
             const p = presents.find(x => x.id === presentId);
             const label = p ? `"${p.title}"` : 'ten prezent';
-            if (!confirm(`Usunąć prezent ${label}?`)) return;
+            if (!confirm(`Usunąć prezent ${label}?\n\nUwaga: ktoś mógł już go kupić. Może zamiast usuwać, lepiej go edytować?`)) return;
             fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
                 .then(r => r.json())
                 .then(d => {

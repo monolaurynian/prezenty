@@ -564,11 +564,29 @@
         }
     
 
-        // Admins get a link to the survey results
+        // Show Settings rating prompt when eligible and admin results link for admins
         fetch('/api/csat/status', { credentials: 'same-origin', cache: 'no-store' })
             .then(r => (r.ok ? r.json() : null))
             .then(status => {
                 const box = document.getElementById('adminLinks');
                 if (status && status.admin && box) box.hidden = false;
+                const csatSection = document.getElementById('csatSection');
+                if (status && status.show && csatSection) csatSection.hidden = false;
             })
             .catch(() => { /* just no link */ });
+
+        function openCsatFromSettings() {
+            if (!window.Csat || !window.Csat.open) return;
+            window.Csat.open('manual').then(opened => {
+                if (!opened) {
+                    const csatSection = document.getElementById('csatSection');
+                    if (csatSection) csatSection.hidden = true;
+                    showToast('Dziękujemy, ankieta nie jest teraz dostępna.', 'success');
+                }
+            });
+        }
+
+        document.addEventListener('csat:answered', () => {
+            const csatSection = document.getElementById('csatSection');
+            if (csatSection) csatSection.hidden = true;
+        });

@@ -406,6 +406,7 @@ function submitPresent() {
             document.getElementById('newNameInput').style.display = 'none';
             // Reload recipients to include the new one if added
             loadRecipients();
+            if (currentUser && window.Csat) window.Csat.ask('present_added');
         } else {
             showFormMessage(data.error || 'Błąd podczas dodawania prezentu', 'danger');
         }
@@ -484,6 +485,7 @@ function quickAddPresent() {
                 // Scroll to + flash the new item (newest first, so fall
                 // back to the first item if the id isn't returned)
                 loadMyPresents(data.presentId || 'first');
+                if (currentUser && window.Csat) window.Csat.ask('present_added');
             } else {
                 showQuickAddMessage(data.error || 'Błąd podczas dodawania prezentu', 'danger');
             }
@@ -1357,7 +1359,7 @@ function showEditMessage(message, type) {
 }
 
 function deletePresent(id) {
-    if (!confirm('Czy na pewno chcesz usunąć ten prezent?')) {
+    if (!confirm('Czy na pewno chcesz usunąć ten prezent?\n\nUwaga: ktoś mógł już go kupić. Może zamiast usuwać, lepiej go edytować?')) {
         return;
     }
 

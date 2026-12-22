@@ -2,14 +2,15 @@
 /**
  * CSAT: the quick survey popup and the results page (/csat).
  *
- *  - lib/csat.js rules: due at most once per 30 days, "Później" = 3 days,
+ *  - lib/csat.js rules: due at most once per 30 days, "Później" = 1 day,
  *    "Nie pytaj więcej" = never, validation, the comment belongs to the answer
  *    just given, admins (ADMIN_USERNAMES, else the first account);
  *  - the numbers: CSAT = share of 4 and 5, average, distribution, weekly trend,
  *    comments without any user id;
  *  - the API on the demo server (memory store);
  *  - the popup: one tap sends the score, comment optional, Później / Nie pytaj
- *    więcej / Esc / tap outside, errors, 44px targets, focus kept inside;
+ *    więcej / Esc dismiss (tap outside before answering does not), retry when
+ *    blocked, errors, 44px targets, focus kept inside, open() and ?csat=1;
  *  - the results page draws comments as text, switches period, and handles
  *    "no answers" and "no access".
  * (tests/fixtures.js answers /api/csat/status with show:false for every other
@@ -62,11 +63,11 @@ test.describe('lib/csat: when a person is asked', () => {
         await reject(csat.answer(1, { score: 1 }, NOW + DAY), 'not_eligible');
     });
 
-    test('"Później" waits 3 days, "Nie pytaj więcej" stops it for good', async () => {
+    test('"Później" waits 1 day, "Nie pytaj więcej" stops it for good', async () => {
         const csat = fresh();
         await csat.dismiss(1, false, NOW);
-        expect(await csat.isEligible(1, NOW + 2 * DAY)).toBe(false);
-        expect(await csat.isEligible(1, NOW + 3 * DAY)).toBe(true);
+        expect(await csat.isEligible(1, NOW + DAY - 1000)).toBe(false);
+        expect(await csat.isEligible(1, NOW + DAY)).toBe(true);
         await csat.dismiss(1, true, NOW);
         expect(await csat.isEligible(1, NOW + 400 * DAY)).toBe(false);
         await reject(csat.answer(1, { score: 5 }, NOW + 400 * DAY), 'not_eligible');
@@ -84,6 +85,11 @@ test.describe('lib/csat: when a person is asked', () => {
         expect(summary.total).toBe(1);
         expect(summary.comments[0]).toMatchObject({ score: 4, comment: 'Fajnie  działa', trigger: 'other' });
         expect(id).toBeGreaterThan(0);
+        for (const [idx, trigger] of ['present_added', 'message_sent', 'manual'].entries()) {
+            await csat.answer(idx + 10, { score: 5, comment: 'ok', trigger }, NOW);
+        }
+        const triggers = (await csat.summary(0, NOW + 1000)).comments.map(c => c.trigger);
+        expect(triggers).toEqual(expect.arrayContaining(['present_added', 'message_sent', 'manual']));
     });
 
     test('the comment can only be added by the same person, soon after', async () => {
@@ -258,9 +264,12 @@ test.describe('CSAT popup', () => {
         expect(calls.map(c => c.path)).toEqual(['/api/csat/answer']);
     });
 
-    test('Później, Nie pytaj więcej, Esc and a tap outside all dismiss', async ({ page }) => {
+    test('Później, Nie pytaj więcej and Esc dismiss; a tap outside before answering does not', async ({ page }) => {
         const calls = await open(page);
         await show(page);
+        await page.mouse.click(5, 5);
+        await expect(page.getByRole('dialog')).toBeVisible();
+        expect(calls).toEqual([]);
         await page.getByRole('button', { name: 'Później', exact: true }).click();
         await expect(page.getByRole('dialog')).toBeHidden();
         await show(page);
@@ -269,10 +278,7 @@ test.describe('CSAT popup', () => {
         await show(page);
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toBeHidden();
-        await show(page);
-        await page.mouse.click(5, 5);
-        await expect(page.getByRole('dialog')).toBeHidden();
-        expect(calls.map(c => c.body.forever)).toEqual([false, true, false, false]);
+        expect(calls.map(c => c.body.forever)).toEqual([false, true, false]);
         expect(calls.every(c => c.path === '/api/csat/dismiss')).toBe(true);
     });
 
@@ -326,15 +332,30 @@ test.describe('CSAT popup', () => {
         await expect(page.locator('.csat-overlay')).toHaveCount(1);
     });
 
-    test('it does not open on top of another dialog', async ({ page }) => {
+    test('it does not open on top of another dialog, and ask() retries once it closes', async ({ page }) => {
         await open(page);
         await page.evaluate(() => {
             const fake = document.createElement('div');
             fake.className = 'modal show';
+            fake.id = 'fakeModal';
             document.body.appendChild(fake);
         });
         await show(page);
         await expect(page.locator('.csat-overlay')).toHaveCount(0);
+
+        await page.evaluate(() => window.Csat.ask('bought'));
+        await page.waitForTimeout(2500);
+        await expect(page.locator('.csat-overlay')).toHaveCount(0);
+
+        await page.evaluate(() => document.getElementById('fakeModal').remove());
+        await expect(page.getByRole('dialog')).toBeVisible({ timeout: 3000 });
+    });
+
+    test('open() shows the survey immediately without delay', async ({ page }) => {
+        await open(page);
+        const opened = await page.evaluate(() => window.Csat.open('manual'));
+        expect(opened).toBe(true);
+        await expect(page.getByRole('dialog')).toBeVisible();
     });
 });
 
@@ -443,5 +464,22 @@ test.describe('Ustawienia: admin link', () => {
         await page.goto('/ustawienia');   // the default (fixtures) answer is admin:false
         await page.waitForLoadState('networkidle');
         await expect(page.getByRole('link', { name: 'Wyniki ankiety' })).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Oceń aplikację' })).toBeHidden();
+    });
+
+    test('rating button is shown when eligible and opens the survey immediately', async ({ page }) => {
+        await page.route('**/api/csat/status', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ show: true, admin: false }) }));
+        await page.goto('/ustawienia');
+        const btn = page.getByRole('button', { name: 'Oceń aplikację' });
+        await expect(btn).toBeVisible();
+        await btn.click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+    });
+
+    test('?csat=1 opens the survey and strips the query param', async ({ page }) => {
+        await page.route('**/api/csat/status', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ show: true, admin: false }) }));
+        await page.goto('/ustawienia?csat=1');
+        await expect(page.getByRole('dialog')).toBeVisible();
+        expect(page.url()).not.toContain('csat=1');
     });
 });

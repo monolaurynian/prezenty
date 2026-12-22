@@ -287,7 +287,7 @@ function showEditPresentMessage(message, type) {
 // Add deletePresent function if not present
 if (typeof window.deletePresent !== 'function') {
     window.deletePresent = function (presentId, presentTitle, recipientId) {
-        if (!confirm(`Czy na pewno chcesz usunąć prezent: "${presentTitle}"?`)) return;
+        if (!confirm(`Czy na pewno chcesz usunąć prezent: "${presentTitle}"?\n\nUwaga: ktoś mógł już go kupić. Może zamiast usuwać, lepiej go edytować?`)) return;
         fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
             .then(res => res.json())
             .then(data => {

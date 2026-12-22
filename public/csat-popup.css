@@ -79,6 +79,15 @@
     text-decoration: underline;
     cursor: pointer;
 }
+.csat-link-subtle {
+    font-size: 13px;
+    color: #5f6b7a;
+    text-decoration: none;
+}
+.csat-link-subtle:hover,
+.csat-link-subtle:focus-visible {
+    text-decoration: underline;
+}
 .csat-primary {
     min-height: 44px;
     padding: 0 20px;
