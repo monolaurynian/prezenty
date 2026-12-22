@@ -36,10 +36,9 @@
         function loadAllData() {
             Promise.all([
                 fetch('/api/recipients-with-presents').then(r => r.json()),
-                fetch('/api/user/identification').then(r => r.json()),
-                fetch('/api/leaderboard').then(r => r.json())
+                fetch('/api/user/identification').then(r => r.json())
             ])
-                .then(([combinedData, identificationStatus, leaderboardData]) => {
+                .then(([combinedData, identificationStatus]) => {
                     const presents = combinedData.presents || [];
                     const recipients = combinedData.recipients || [];
 
@@ -49,11 +48,6 @@
                     // Shared dataset for optimistic updates: actions mutate
                     // this and re-render sections instantly
                     window._homeData = { presents, recipients, identificationStatus };
-
-                    // Update stats
-                    if (leaderboardData.cumulativeStats) {
-                        updateCumulativeProgress(leaderboardData.cumulativeStats);
-                    }
 
                     // Load profile
                     loadMyProfileWithData(recipients, presents, identificationStatus);

@@ -147,11 +147,44 @@
                 .then(data => {
                     if (!data.authenticated) { window.location.href = '/'; return; }
                     document.getElementById('accountUsername').textContent = data.user.username;
+                    loadCumulativeProgress();
                     loadProfile();
                     updateNotifSection();
                 })
                 .catch(() => { window.location.href = '/'; });
         });
+
+        async function loadCumulativeProgress() {
+            try {
+                const response = await fetch('/api/leaderboard');
+                if (!response.ok) throw new Error(`Leaderboard request failed: ${response.status}`);
+                const data = await response.json();
+                if (!data.cumulativeStats) throw new Error('Leaderboard response is missing cumulative statistics');
+
+                const stats = data.cumulativeStats;
+                const totalPresents = Number(stats.totalPresents) || 0;
+                const totalBought = Number(stats.boughtPresents) || 0;
+                const totalReserved = Number(stats.reservedPresents) || 0;
+                const boughtPercent = totalPresents > 0
+                    ? Math.min(100, Math.max(0, Math.round((totalBought / totalPresents) * 100)))
+                    : 0;
+                const reservedPercent = totalPresents > 0
+                    ? Math.min(100, Math.max(0, Math.round((totalReserved / totalPresents) * 100)))
+                    : 0;
+
+                document.getElementById('reservedStats').textContent = `${reservedPercent}%`;
+                document.getElementById('reservedProgressRing').style.strokeDashoffset = `${100 - reservedPercent}`;
+                document.getElementById('reservedProgressBar').setAttribute('aria-valuenow', reservedPercent);
+                document.getElementById('boughtStats').textContent = `${boughtPercent}%`;
+                document.getElementById('boughtProgressRing').style.strokeDashoffset = `${100 - boughtPercent}`;
+                document.getElementById('boughtProgressBar').setAttribute('aria-valuenow', boughtPercent);
+            } catch (error) {
+                console.error('Error loading cumulative progress:', error);
+                const errorMessage = document.getElementById('cumulativeProgressError');
+                errorMessage.textContent = 'Nie udało się załadować ogólnego postępu.';
+                errorMessage.hidden = false;
+            }
+        }
 
         function escapeHtml(text) {
             const div = document.createElement('div');

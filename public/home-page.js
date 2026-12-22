@@ -14,42 +14,10 @@
             return `<span class="home-avatar" style="position: relative; display: inline-flex; flex-shrink: 0;">${avatarHTML}${presenceDotHTML(recipient, { size: 12, inset: 0, border: 2 })}</span>`;
         }
 
-        async function loadStats() {
-            try {
-                const response = await fetch('/api/leaderboard');
-                const data = await response.json();
-
-                if (data.cumulativeStats) {
-                    updateCumulativeProgress(data.cumulativeStats);
-                }
-
-                loadAvailablePresents();
-                loadMyReservations();
-                loadBoughtPresents();
-            } catch (error) {
-                console.error('Error loading stats:', error);
-            }
-        }
-
-        function updateCumulativeProgress(cumulativeStats) {
-            const totalPresents = cumulativeStats.totalPresents || 0;
-            const totalBought = cumulativeStats.boughtPresents || 0;
-            const totalReserved = cumulativeStats.reservedPresents || 0;
-
-            const boughtPercent = totalPresents > 0
-                ? Math.min(100, Math.max(0, Math.round((totalBought / totalPresents) * 100)))
-                : 0;
-            const reservedPercent = totalPresents > 0
-                ? Math.min(100, Math.max(0, Math.round((totalReserved / totalPresents) * 100)))
-                : 0;
-
-            document.getElementById('reservedStats').textContent = `${reservedPercent}%`;
-            document.getElementById('reservedProgressRing').style.strokeDashoffset = `${100 - reservedPercent}`;
-            document.getElementById('reservedProgressBar').setAttribute('aria-valuenow', reservedPercent);
-
-            document.getElementById('boughtStats').textContent = `${boughtPercent}%`;
-            document.getElementById('boughtProgressRing').style.strokeDashoffset = `${100 - boughtPercent}`;
-            document.getElementById('boughtProgressBar').setAttribute('aria-valuenow', boughtPercent);
+        function loadStats() {
+            loadAvailablePresents();
+            loadMyReservations();
+            loadBoughtPresents();
         }
 
         // Profile card removed from homepage - this now renders the small
@@ -380,14 +348,6 @@
             rerenderHomeSections();
         }
 
-        // Refresh only the progress counters (no section re-fetch/jank)
-        function refreshStatsCounters() {
-            fetch('/api/leaderboard')
-                .then(r => r.json())
-                .then(d => { if (d.cumulativeStats) updateCumulativeProgress(d.cumulativeStats); })
-                .catch(() => { /* non-critical */ });
-        }
-
         // After a successful action, quietly re-fetch and re-render from the
         // server so the UI always converges to the truth (no manual refresh).
         // Guards against races: reconcile results are ignored while other
@@ -432,7 +392,6 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        refreshStatsCounters();
                         if (window.Csat) window.Csat.ask('reserve');
                         showToast('Prezent zarezerwowany! 🎁', 'success', {
                             label: 'Cofnij',
@@ -462,7 +421,6 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        refreshStatsCounters();
                         showToast('Rezerwacja anulowana', 'success', {
                             label: 'Cofnij',
                             onClick: () => reReservePresent(presentId)
@@ -492,7 +450,6 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        refreshStatsCounters();
                         showToast('Przywrócono rezerwację', 'success');
                     } else {
                         rollbackPresent(presentId, prev);
@@ -660,7 +617,6 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        refreshStatsCounters();
                         if (window.Csat) window.Csat.ask('bought');
                         showToast('Oznaczono jako kupione 🛍️', 'success', {
                             label: 'Cofnij',
@@ -692,7 +648,6 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        refreshStatsCounters();
                         showToast('Cofnięto oznaczenie', 'success');
                     } else {
                         rollbackPresent(presentId, prev);

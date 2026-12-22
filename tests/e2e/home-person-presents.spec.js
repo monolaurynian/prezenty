@@ -51,14 +51,16 @@ async function mockHome(page) {
     return data;
 }
 
-test.describe('home: a name opens all that person\'s presents', () => {
-    test('cumulative progress shows side-by-side rings with reservations first', async ({ page }) => {
+test.describe('cumulative progress in settings', () => {
+    test('progress rings are on settings, not the home page', async ({ page }) => {
         await page.route('**/api/leaderboard', route => route.fulfill({
             status: 200, contentType: 'application/json',
             body: JSON.stringify({ users: [], cumulativeStats: { totalPresents: 8, boughtPresents: 3, reservedPresents: 2 } })
         }));
         await mockHome(page);
         await page.goto('/');
+        await expect(page.locator('#cumulativeProgressSection')).toHaveCount(0);
+        await page.goto('/ustawienia');
 
         await expect(page.locator('#reservedStats')).toHaveText('25%');
         await expect(page.locator('#boughtStats')).toHaveText('38%');
@@ -75,7 +77,9 @@ test.describe('home: a name opens all that person\'s presents', () => {
         expect(reserved.x).toBeLessThan(bought.x);
         expect(Math.abs(reserved.y - bought.y)).toBeLessThan(1);
     });
+});
 
+test.describe('home: a name opens all that person\'s presents', () => {
     test('every present of the person, grouped by status, nobody named', async ({ page }) => {
         await mockHome(page);
         await page.goto('/');
