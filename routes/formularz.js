@@ -129,8 +129,11 @@ router.post('/api/formularz/present', async (req, res) => {
             // Continue anyway - cache errors shouldn't fail the request
         }
 
-        // Leaderboard leader may have changed - notify (non-blocking)
-        notifyLeaderboardChange(prevLeader, effectiveCreatedBy || 0);
+        // Leaderboard leader may have changed - notify (non-blocking).
+        // Pass the actual submitter (or 0 for anonymous), never the recipient's
+        // identified user id (effectiveCreatedBy), so the recipient still gets
+        // notified when someone else pushes them into 1st/2nd place.
+        notifyLeaderboardChange(prevLeader, sessionUserId || 0);
 
         // Create in-app notification for other users
         try {

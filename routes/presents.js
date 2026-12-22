@@ -466,6 +466,14 @@ router.put('/api/presents/:id', requireAuth, async (req, res) => {
     try {
         log.debug('[PUT] Before UPDATE - values:', { title: title.trim(), recipient_id: recipient_id || null, comments: comments || null, id });
 
+        const nextRecipientId = recipient_id ? Number(recipient_id) : null;
+        const [existingRows] = await pool.execute('SELECT recipient_id FROM presents WHERE id = ?', [id]);
+        const prevRecipientId = existingRows.length > 0 && existingRows[0].recipient_id != null
+            ? Number(existingRows[0].recipient_id)
+            : null;
+        const recipientChanged = existingRows.length > 0 && prevRecipientId !== nextRecipientId;
+        const prevLeader = recipientChanged ? await getLeaderboardLeader().catch(() => null) : null;
+
         const [result] = await pool.execute(
             'UPDATE presents SET title = ?, recipient_id = ?, comments = ? WHERE id = ?',
             [title.trim(), recipient_id || null, comments || null, id]
@@ -473,6 +481,10 @@ router.put('/api/presents/:id', requireAuth, async (req, res) => {
 
         if (result.affectedRows === 0) {
             return notFound(res, 'Prezent nie został znaleziony');
+        }
+
+        if (recipientChanged) {
+            notifyLeaderboardChange(prevLeader, req.session.userId);
         }
 
         log.debug('[PUT] Present updated successfully:', id, 'with recipient_id:', recipient_id || null);

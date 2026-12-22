@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prezenty-v184';
+const CACHE_NAME = 'prezenty-v185';
 const urlsToCache = [
   '/manifest.json',
   '/pluralize-pl.js',
@@ -230,6 +230,7 @@ self.addEventListener('push', function(event) {
         ...notificationData,
         title: data.title || notificationData.title,
         body: data.body || notificationData.body,
+        tag: data.tag || notificationData.tag,
         // The server nests the useful fields (presentId, recipientName,
         // url) under payload.data - flatten them onto notification.data
         // so the click handler can build the deep link

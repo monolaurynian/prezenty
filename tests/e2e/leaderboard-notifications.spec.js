@@ -20,6 +20,7 @@ const MOCKED = ['lib/db.js', 'lib/push.js', 'lib/notifications.js'].map(rel => r
 const LEADERBOARD = require.resolve(path.join(ROOT, 'lib', 'leaderboard.js'));
 
 let rows = [];
+let dbHandler = null;
 const created = [];
 const pushes = [];
 let lib;
@@ -31,7 +32,15 @@ test.beforeAll(() => {
         const file = require.resolve(path.join(ROOT, rel));
         require.cache[file] = { id: file, filename: file, loaded: true, exports };
     };
-    stub('lib/db.js', { DEMO_MODE: false, pool: { execute: async () => [rows] } });
+    stub('lib/db.js', {
+        DEMO_MODE: false,
+        pool: {
+            execute: async (sql, params) => {
+                if (dbHandler) return dbHandler(sql, params);
+                return [rows];
+            }
+        }
+    });
     stub('lib/push.js', { sendNotificationToUsers: async (...args) => { pushes.push(args); } });
     stub('lib/notifications.js', { createNotification: async (...args) => { created.push(args); } });
     lib = require(LEADERBOARD);
@@ -43,7 +52,12 @@ test.afterAll(() => {
     });
 });
 
-test.beforeEach(() => { created.length = 0; pushes.length = 0; });
+test.beforeEach(() => {
+    created.length = 0;
+    pushes.length = 0;
+    dbHandler = null;
+    lib.resetRankingState();
+});
 
 const person = (id, name, count) => ({ id, name, count });
 // rows already ordered best first, like the SQL does
@@ -131,6 +145,7 @@ test.describe('notify functions', () => {
         expect(created[0][1]).toBe(9);
         expect(created[0][2]).toMatchObject({ leaderName: 'Ala', previousLeaderName: 'Zed', presentCount: 4 });
         expect(pushes).toHaveLength(1);
+        expect(pushes[0][3]).toMatchObject({ tag: 'leaderboard-leader', url: '/leaderboard.html' });
 
         created.length = 0; pushes.length = 0;
         const steady = lib.makeSnapshot([person(1, 'Ala', 5), person(2, 'Bob', 3), person(3, 'Cy', 2)]);
@@ -138,6 +153,56 @@ test.describe('notify functions', () => {
         await lib.notifyLeaderboardChange(steady, 9);
         expect(types()).toEqual(['leaderboard_second']);
         expect(created[0][2]).toMatchObject({ secondName: 'Cy', previousSecondName: 'Bob', presentCount: 4 });
+        expect(pushes).toHaveLength(0);
+    });
+
+    test('presents ranking: tie then overtake still notifies even when challenger sorts first alphabetically', async () => {
+        const raw = (id, name, n) => ({ id, name, total_presents: n });
+
+        // Step 1: Ala ties Zed (silent, Ala sorts first in SQL)
+        const step1Before = snap(person(2, 'Zed', 3), person(1, 'Ala', 2));
+        rows = [raw(1, 'Ala', 3), raw(2, 'Zed', 3)];
+        await lib.notifyLeaderboardChange(step1Before, 9);
+        expect(created).toEqual([]);
+        expect(pushes).toEqual([]);
+
+        // Step 2: Ala pulls ahead (fresh SQL snapshot still puts Ala first!)
+        const step2Before = snap(person(1, 'Ala', 3), person(2, 'Zed', 3));
+        rows = [raw(1, 'Ala', 4), raw(2, 'Zed', 3)];
+        await lib.notifyLeaderboardChange(step2Before, 9);
+        expect(types()).toEqual(['leaderboard_leader']);
+        expect(created[0][2]).toMatchObject({ leaderName: 'Ala', previousLeaderName: 'Zed', presentCount: 4 });
+        expect(pushes).toHaveLength(1);
+        expect(pushes[0][3]).toMatchObject({ tag: 'leaderboard-leader' });
+    });
+
+    test('presents ranking: original leader breaking a tie stays silent', async () => {
+        const raw = (id, name, n) => ({ id, name, total_presents: n });
+
+        const step1Before = snap(person(1, 'Ala', 3), person(2, 'Zed', 2));
+        rows = [raw(1, 'Ala', 3), raw(2, 'Zed', 3)];
+        await lib.notifyLeaderboardChange(step1Before, 9);
+        expect(created).toEqual([]);
+
+        const step2Before = snap(person(1, 'Ala', 3), person(2, 'Zed', 3));
+        rows = [raw(1, 'Ala', 4), raw(2, 'Zed', 3)];
+        await lib.notifyLeaderboardChange(step2Before, 9);
+        expect(created).toEqual([]);
+    });
+
+    test('presents ranking: second place tie then overtake notifies even when challenger sorts first', async () => {
+        const raw = (id, name, n) => ({ id, name, total_presents: n });
+
+        const step1Before = snap(person(1, 'Ala', 10), person(2, 'Zed', 3), person(3, 'Bob', 2));
+        rows = [raw(1, 'Ala', 10), raw(3, 'Bob', 3), raw(2, 'Zed', 3)];
+        await lib.notifyLeaderboardChange(step1Before, 9);
+        expect(created).toEqual([]);
+
+        const step2Before = snap(person(1, 'Ala', 10), person(3, 'Bob', 3), person(2, 'Zed', 3));
+        rows = [raw(1, 'Ala', 10), raw(3, 'Bob', 4), raw(2, 'Zed', 3)];
+        await lib.notifyLeaderboardChange(step2Before, 9);
+        expect(types()).toEqual(['leaderboard_second']);
+        expect(created[0][2]).toMatchObject({ secondName: 'Bob', previousSecondName: 'Zed', presentCount: 4 });
         expect(pushes).toHaveLength(0);
     });
 
@@ -150,6 +215,7 @@ test.describe('notify functions', () => {
         expect(types()).toEqual(['activity_leader']);
         expect(created[0][2]).toMatchObject({ leaderName: 'Cy', previousLeaderName: 'Ala', activityCount: 9 });
         expect(pushes).toHaveLength(1);
+        expect(pushes[0][3]).toMatchObject({ tag: 'activity-leader', url: '/leaderboard.html' });
 
         created.length = 0; pushes.length = 0;
         const steady = lib.makeSnapshot([person(1, 'Ala', 5), person(2, 'Bob', 3), person(3, 'Cy', 2)]);
@@ -158,6 +224,25 @@ test.describe('notify functions', () => {
         expect(types()).toEqual(['activity_second']);
         expect(created[0][2]).toMatchObject({ secondName: 'Cy', previousSecondName: 'Bob', activityCount: 4 });
         expect(pushes).toHaveLength(0);
+    });
+
+    test('cold start during a tie seeds the incumbent from the last notification row', async () => {
+        dbHandler = async (sql, params) => {
+            if (sql.includes('FROM notifications')) {
+                if (params[0] === 'leaderboard_leader') {
+                    return [[{ data: JSON.stringify({ leaderId: 2, leaderName: 'Zed' }) }]];
+                }
+                return [[]];
+            }
+            return [[{ id: 1, name: 'Ala', total_presents: 4 }, { id: 2, name: 'Zed', total_presents: 3 }]];
+        };
+
+        // Already tied in DB when the process started; Ala sorts before Zed
+        const before = snap(person(1, 'Ala', 3), person(2, 'Zed', 3));
+        await lib.notifyLeaderboardChange(before, 9);
+        expect(types()).toEqual(['leaderboard_leader']);
+        expect(created[0][2]).toMatchObject({ leaderName: 'Ala', previousLeaderName: 'Zed', presentCount: 4 });
+        expect(pushes).toHaveLength(1);
     });
 
     test('a failed snapshot (null) never throws and never invents a second place', async () => {

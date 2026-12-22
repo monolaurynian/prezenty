@@ -10,6 +10,7 @@ const { clearCombinedDataCache } = require('../lib/cache');
 const { getUserIdentification, getRecipientById, RECIPIENT_COLUMNS, withPictureUrl } = require('../lib/queries');
 const { withPresence } = require('../lib/presence');
 const { createNotification } = require('../lib/notifications');
+const { getLeaderboardLeader, notifyLeaderboardChange, getActivityLeader, notifyActivityLeaderChange } = require('../lib/leaderboard');
 const { demoData } = require('../lib/demo-data');
 
 const log = require('../lib/log');
@@ -274,12 +275,18 @@ router.delete('/api/recipients/:id', requireAuth, async (req, res) => {
     }
 
     try {
+        const prevLeader = await getLeaderboardLeader().catch(() => null);
+        const prevActivity = await getActivityLeader().catch(() => null);
+
         const [result] = await pool.execute('DELETE FROM recipients WHERE id = ?', [id]);
 
         if (result.affectedRows === 0) {
             log.debug('Recipient not found for deletion:', id);
             return notFound(res, 'Osoba nie została znaleziona');
         }
+
+        notifyLeaderboardChange(prevLeader, req.session.userId);
+        notifyActivityLeaderChange(prevActivity, req.session.userId);
 
         log.debug('Recipient deleted successfully:', id);
         res.json({ success: true });
