@@ -165,24 +165,28 @@
 
         function deleteAbandoned(presentId) {
             const p = abandonedPresents.find(x => x.id === presentId);
-            const label = p && !p.masked ? `"${p.title}"` : 'ten prezent';
-            const warning = p && !p.masked && p.bought
-                ? 'Uwaga: ten prezent jest już oznaczony jako kupiony.'
-                : 'Uwaga: ktoś mógł już go kupić.';
-            if (!confirm(`Usunąć ${label}? Tej operacji nie można cofnąć.\n\n${warning}`)) return;
-            fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
-                .then(r => r.json())
-                .then(d => {
-                    if (d.success) {
-                        abandonedPresents = abandonedPresents.filter(x => x.id !== presentId);
-                        presents = presents.filter(x => x.id !== presentId);
-                        render();
-                        showToast('Prezent usunięty', 'success');
-                    } else {
-                        showToast(d.error || 'Nie udało się usunąć prezentu', 'error');
-                    }
-                })
-                .catch(() => showToast('Błąd połączenia. Spróbuj ponownie.', 'error'));
+            const isMasked = !!(p && p.masked);
+            const isBought = !!(p && !p.masked && p.bought);
+            window.confirmDeletePresent({
+                title: isMasked ? '' : (p ? p.title : ''),
+                isBought,
+                message: 'Tej operacji nie można cofnąć — prezent zniknie na stałe.',
+                onDelete: () => {
+                    fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
+                        .then(r => r.json())
+                        .then(d => {
+                            if (d.success) {
+                                abandonedPresents = abandonedPresents.filter(x => x.id !== presentId);
+                                presents = presents.filter(x => x.id !== presentId);
+                                render();
+                                showToast('Prezent usunięty', 'success');
+                            } else {
+                                showToast(d.error || 'Nie udało się usunąć prezentu', 'error');
+                            }
+                        })
+                        .catch(() => showToast('Błąd połączenia. Spróbuj ponownie.', 'error'));
+                }
+            });
         }
 
         // The delete button used to interpolate the title into its onclick as
@@ -230,6 +234,11 @@
                         <button class="btn btn-outline-secondary btn-sm" onclick="render()">Anuluj</button>
                     </div>
                 </div>`;
+            const titleInput = document.getElementById(`editTitle-${presentId}`);
+            if (titleInput) {
+                titleInput.focus();
+                titleInput.select();
+            }
         }
 
         function saveEdit(presentId) {
@@ -267,21 +276,25 @@
 
         function deletePresent(presentId) {
             const p = presents.find(x => x.id === presentId);
-            const label = p ? `"${p.title}"` : 'ten prezent';
-            if (!confirm(`Usunąć prezent ${label}?\n\nUwaga: ktoś mógł już go kupić. Może zamiast usuwać, lepiej go edytować?`)) return;
-            fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
-                .then(r => r.json())
-                .then(d => {
-                    if (d.success) {
-                        presents = presents.filter(p => p.id !== presentId);
-                        abandonedPresents = abandonedPresents.filter(p => p.id !== presentId);
-                        render();
-                        showToast('Prezent usunięty', 'success');
-                    } else {
-                        showToast(d.error || 'Nie udało się usunąć prezentu', 'error');
-                    }
-                })
-                .catch(() => showToast('Błąd połączenia. Spróbuj ponownie.', 'error'));
+            window.confirmDeletePresent({
+                title: p ? p.title : '',
+                onEdit: p ? () => startEdit(presentId) : null,
+                onDelete: () => {
+                    fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
+                        .then(r => r.json())
+                        .then(d => {
+                            if (d.success) {
+                                presents = presents.filter(p => p.id !== presentId);
+                                abandonedPresents = abandonedPresents.filter(p => p.id !== presentId);
+                                render();
+                                showToast('Prezent usunięty', 'success');
+                            } else {
+                                showToast(d.error || 'Nie udało się usunąć prezentu', 'error');
+                            }
+                        })
+                        .catch(() => showToast('Błąd połączenia. Spróbuj ponownie.', 'error'));
+                }
+            });
         }
 
         function addPerson() {

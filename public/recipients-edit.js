@@ -287,39 +287,66 @@ function showEditPresentMessage(message, type) {
 // Add deletePresent function if not present
 if (typeof window.deletePresent !== 'function') {
     window.deletePresent = function (presentId, presentTitle, recipientId) {
-        if (!confirm(`Czy na pewno chcesz usunąć prezent: "${presentTitle}"?\n\nUwaga: ktoś mógł już go kupić. Może zamiast usuwać, lepiej go edytować?`)) return;
-        fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    showSuccessMessage('Prezent został usunięty.');
+        const cachedPresent = (window._dataCache && Array.isArray(window._dataCache.presents))
+            ? window._dataCache.presents.find(p => p.id == presentId)
+            : null;
+        const groupedPresent = (window._allPresentsByRecipient && Array.isArray(window._allPresentsByRecipient[recipientId]))
+            ? window._allPresentsByRecipient[recipientId].find(p => p.id == presentId)
+            : null;
+        const editBtnEl = document.querySelector(`.edit-present-btn[data-present-id="${presentId}"]`);
+        const comments = (cachedPresent && cachedPresent.comments)
+            || (groupedPresent && groupedPresent.comments)
+            || (editBtnEl && editBtnEl.dataset.presentComments)
+            || '';
+        const title = presentTitle
+            || (cachedPresent && cachedPresent.title)
+            || (groupedPresent && groupedPresent.title)
+            || '';
+        const resolvedRecipientId = recipientId
+            || (cachedPresent && cachedPresent.recipient_id)
+            || (groupedPresent && groupedPresent.recipient_id)
+            || (editBtnEl && parseInt(editBtnEl.dataset.recipientId, 10));
 
-                    // Remove from DOM immediately
-                    const presentElement = document.querySelector(`[data-id="${presentId}"]`);
-                    if (presentElement) {
-                        presentElement.style.transition = 'opacity 0.3s ease-out';
-                        presentElement.style.opacity = '0';
-                        setTimeout(() => {
-                            presentElement.remove();
-                        }, 300);
-                    }
+        window.confirmDeletePresent({
+            title,
+            onEdit: typeof editPresent === 'function'
+                ? function () { editPresent(presentId, title, resolvedRecipientId, comments); }
+                : null,
+            onDelete: function () {
+                fetch(`/api/presents/${presentId}`, { method: 'DELETE' })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            showSuccessMessage('Prezent został usunięty.');
 
-                    // Update cache
-                    if (window._dataCache && window._dataCache.presents) {
-                        window._dataCache.presents = window._dataCache.presents.filter(p => p.id != presentId);
-                    }
+                            // Remove from DOM immediately
+                            const presentElement = document.querySelector(`[data-id="${presentId}"]`);
+                            if (presentElement) {
+                                presentElement.style.transition = 'opacity 0.3s ease-out';
+                                presentElement.style.opacity = '0';
+                                setTimeout(() => {
+                                    presentElement.remove();
+                                }, 300);
+                            }
 
-                    // Cross out the present in notifications
-                    updateNotificationsForDeletedPresent(presentId);
+                            // Update cache
+                            if (window._dataCache && window._dataCache.presents) {
+                                window._dataCache.presents = window._dataCache.presents.filter(p => p.id != presentId);
+                            }
 
-                    // Refresh cache in background
-                    softReloadRecipients();
-                } else {
-                    showErrorModal(data.error || 'Błąd podczas usuwania prezentu');
-                }
-            })
-            .catch(() => showErrorModal('Błąd połączenia z serwerem'));
-    }
+                            // Cross out the present in notifications
+                            updateNotificationsForDeletedPresent(presentId);
+
+                            // Refresh cache in background
+                            softReloadRecipients();
+                        } else {
+                            showErrorModal(data.error || 'Błąd podczas usuwania prezentu');
+                        }
+                    })
+                    .catch(() => showErrorModal('Błąd połączenia z serwerem'));
+            }
+        });
+    };
 }
 
 // Function to reorder presents list after animation

@@ -1359,53 +1359,60 @@ function showEditMessage(message, type) {
 }
 
 function deletePresent(id) {
-    if (!confirm('Czy na pewno chcesz usunąć ten prezent?\n\nUwaga: ktoś mógł już go kupić. Może zamiast usuwać, lepiej go edytować?')) {
-        return;
-    }
-
-    // Smart update: collapse the row immediately instead of reloading the
-    // whole list (no spinner, no scroll jump); restore it if the server
-    // declines
-    const item = document.querySelector(`#myPresentsList .list-group-item[data-present-id="${id}"]`);
-    let restore = null;
-    if (item) {
-        restore = {
-            parent: item.parentElement,
-            nextSibling: item.nextElementSibling,
-            node: item
-        };
-        item.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
-        item.style.opacity = '0';
-        item.style.transform = 'translateX(12px)';
-        setTimeout(() => {
-            item.remove();
-            updateMyPresentsCount();
-            // Last present gone - swap in the empty state in place
-            const list = document.querySelector('#myPresentsList .list-group');
-            if (list && list.children.length === 0) {
-                renderMyPresentsEmptyState();
+    const present = myPresentsById.get(String(id));
+    window.confirmDeletePresent({
+        title: present ? present.title : '',
+        onEdit: present
+            ? function () {
+                openEditPresentModal(present.id, present.title, present.comments || '', present.recipient_id);
             }
-        }, 250);
-    }
+            : null,
+        onDelete: function () {
+            // Smart update: collapse the row immediately instead of reloading the
+            // whole list (no spinner, no scroll jump); restore it if the server
+            // declines
+            const item = document.querySelector(`#myPresentsList .list-group-item[data-present-id="${id}"]`);
+            let restore = null;
+            if (item) {
+                restore = {
+                    parent: item.parentElement,
+                    nextSibling: item.nextElementSibling,
+                    node: item
+                };
+                item.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+                item.style.opacity = '0';
+                item.style.transform = 'translateX(12px)';
+                setTimeout(() => {
+                    item.remove();
+                    updateMyPresentsCount();
+                    // Last present gone - swap in the empty state in place
+                    const list = document.querySelector('#myPresentsList .list-group');
+                    if (list && list.children.length === 0) {
+                        renderMyPresentsEmptyState();
+                    }
+                }, 250);
+            }
 
-    fetch(`/api/presents/${id}`, {
-        method: 'DELETE'
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            // Confirmed - if the row was somehow not found in the DOM,
-            // fall back to a full refresh so the view stays truthful
-            if (!item) loadMyPresents();
-        } else {
-            undoRemoveMyPresent(restore);
-            alert(data.error || 'Błąd podczas usuwania prezentu');
+            fetch(`/api/presents/${id}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Confirmed - if the row was somehow not found in the DOM,
+                    // fall back to a full refresh so the view stays truthful
+                    if (!item) loadMyPresents();
+                } else {
+                    undoRemoveMyPresent(restore);
+                    alert(data.error || 'Błąd podczas usuwania prezentu');
+                }
+            })
+            .catch(error => {
+                console.error('Error deleting present:', error);
+                undoRemoveMyPresent(restore);
+                alert('Błąd połączenia z serwerem');
+            });
         }
-    })
-    .catch(error => {
-        console.error('Error deleting present:', error);
-        undoRemoveMyPresent(restore);
-        alert('Błąd połączenia z serwerem');
     });
 }
 
