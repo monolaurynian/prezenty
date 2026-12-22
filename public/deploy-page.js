@@ -137,12 +137,18 @@
             return;
         }
         lines.forEach(function (line) {
-            // "2026-11-12T21:23:28+00:00 Deployed abc." -> "21:23:28 Deployed abc."
+            // "2026-11-12T21:23:28+00:00 Deployed abc... (feat: x)." -> "12.11.2026, 21:23:28 Deployed abcdef0 (feat: x)."
             const match = /^(\d{4}-\d{2}-\d{2}T\S+)\s+(.*)$/.exec(line);
             const time = match ? Date.parse(match[1]) : NaN;
-            const message = match ? match[2] : line;
+            const rawMessage = match ? match[2] : line;
+            const message = rawMessage.replace(/\b([0-9a-f]{40})\b/gi, function (sha) { return sha.slice(0, 7); });
             const row = node('span', 'row ' + lineClass(message));
-            if (!Number.isNaN(time)) row.appendChild(node('span', 'time', new Date(time).toLocaleTimeString('pl-PL')));
+            if (!Number.isNaN(time)) {
+                row.appendChild(node('span', 'time', new Date(time).toLocaleString('pl-PL', {
+                    day: '2-digit', month: '2-digit', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit'
+                })));
+            }
             row.appendChild(document.createTextNode(message));
             logBox.appendChild(row);
         });

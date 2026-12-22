@@ -49,6 +49,25 @@ test.describe('readDeployStatus', () => {
             deployed: { sha: SHA, short: 'a1b2c3d', subject: 'feat: x', date: '2026-11-12T11:00:00.000Z' }
         });
         expect(status.log).toHaveLength(2);
+        expect(status.log[0]).toContain('Deploying ' + SHA + ' (feat: x)');
+        expect(status.log[1]).toContain('Deployed ' + SHA + ' (feat: x).');
+    });
+
+    test('older log lines with bare SHAs are enriched without duplicating existing descriptions', () => {
+        const dir = makeDir({
+            state: 'idle',
+            deployed: { sha: SHA, subject: 'fix: newest', date: '2026-11-12T11:00:00+00:00' }
+        }, [
+            '2026-11-12T11:00:00+00:00 Deploying ' + SHA + ' (was ' + SHA2 + ')',
+            '2026-11-12T11:00:05+00:00 Deployed ' + SHA + ' (already described).',
+            '2026-11-12T11:00:06+00:00 Rolled back; the app is healthy on ' + SHA + '.',
+            '2026-11-12T11:00:07+00:00 FAILED: health check failed - going back to ' + SHA
+        ]);
+        const status = readDeployStatus({ dir, now: NOW });
+        expect(status.log[0]).toBe('2026-11-12T11:00:00+00:00 Deploying ' + SHA + ' (fix: newest) (was ' + SHA2 + ')');
+        expect(status.log[1]).toBe('2026-11-12T11:00:05+00:00 Deployed ' + SHA + ' (already described).');
+        expect(status.log[2]).toBe('2026-11-12T11:00:06+00:00 Rolled back; the app is healthy on ' + SHA + ' (fix: newest).');
+        expect(status.log[3]).toBe('2026-11-12T11:00:07+00:00 FAILED: health check failed - going back to ' + SHA + ' (fix: newest)');
     });
 
     test('values are checked, not trusted', () => {
@@ -145,6 +164,9 @@ test.describe('the /deploy page', () => {
         await expect(page.locator('#facts')).toContainText('2 min temu (co 5 min)');
         await expect(page.locator('#log .row')).toHaveCount(2);
         await expect(page.locator('#log .row.is-ok')).toHaveCount(1);
+        await expect(page.locator('#log .row .time').first()).toContainText('12.11.2026');
+        await expect(page.locator('#log .row').first()).toContainText('f0e1d2c');
+        await expect(page.locator('#log .row').first()).not.toContainText(SHA2);
     });
 
     test('deploying: amber with a step, then "restarting" while the app is down, then ready', async ({ page }) => {

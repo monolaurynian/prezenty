@@ -57,6 +57,15 @@ OLD="$(as_app git -C "$APP_DIR" rev-parse HEAD)"
 NEW="$(as_app git -C "$APP_DIR" rev-parse "origin/$BRANCH")"
 subject_of() { as_app git -C "$APP_DIR" log -1 --format=%s "$1" 2>/dev/null; }
 date_of() { as_app git -C "$APP_DIR" log -1 --format=%cI "$1" 2>/dev/null; }
+describe() {
+  local subj
+  subj="$(subject_of "$1")"
+  if [ -n "$subj" ]; then
+    printf '%s (%s)' "$1" "$subj"
+  else
+    printf '%s' "$1"
+  fi
+}
 record_deployed() {
   status "deployed.sha=$1" "deployed.subject=$(subject_of "$1")" "deployed.date=$(date_of "$1")"
 }
@@ -64,14 +73,14 @@ status "branch=$BRANCH" "checkedAt=$(now)"
 if [ "$OLD" = "$NEW" ]; then
   record_deployed "$OLD"
   status state=idle step= target= skipped= result= reason= healthyAfterRollback=
-  [ -t 1 ] && say "Already up to date ($OLD)."
+  [ -t 1 ] && say "Already up to date ($(describe "$OLD"))."
   exit 0
 fi
 # this one failed before: wait for a newer commit
 if [ -f "$BAD_FILE" ] && [ "$(cat "$BAD_FILE")" = "$NEW" ]; then
   record_deployed "$OLD"
   status "skipped.sha=$NEW" "skipped.subject=$(subject_of "$NEW")"
-  [ -t 1 ] && say "$NEW failed its health check earlier and is skipped. Push a newer commit."
+  [ -t 1 ] && say "$(describe "$NEW") failed its health check earlier and is skipped. Push a newer commit."
   exit 0
 fi
 deps_changed() { ! as_app git -C "$APP_DIR" diff --quiet "$OLD" "$NEW" -- package.json package-lock.json; }
@@ -86,7 +95,7 @@ healthy() {
 }
 # rollback "<message>" <reason code>
 rollback() {
-  say "FAILED: $1 - going back to $OLD"
+  say "FAILED: $1 - going back to $(describe "$OLD")"
   echo "$NEW" > "$BAD_FILE"
   status step=rolling_back
   as_app git -C "$APP_DIR" reset --hard --quiet "$OLD"
@@ -95,7 +104,7 @@ rollback() {
   local ok=false
   if healthy; then
     ok=true
-    say "Rolled back; the app is healthy on $OLD."
+    say "Rolled back; the app is healthy on $(describe "$OLD")."
   else
     say "Still unhealthy after the rollback - check: journalctl -u prezenty -n 50"
   fi
@@ -105,7 +114,7 @@ rollback() {
   DEPLOYING=0
   exit 1
 }
-say "Deploying $NEW (was $OLD)"
+say "Deploying $(describe "$NEW") (was $OLD)"
 DEPLOYING=1
 status state=deploying step=pulling result= reason= healthyAfterRollback= skipped= \
   "target.sha=$NEW" "target.subject=$(subject_of "$NEW")" "startedAt=$(now)" finishedAt=
@@ -125,7 +134,7 @@ systemctl restart prezenty
 status step=checking
 if healthy; then
   rm -f "$BAD_FILE"
-  say "Deployed $NEW."
+  say "Deployed $(describe "$NEW")."
   record_deployed "$NEW"
   status state=idle step= target= result=ok reason= "finishedAt=$(now)"
   DEPLOYING=0
