@@ -77,6 +77,7 @@ test.describe('chat reactions', () => {
         expect(chips[1].label).toContain('2 osoby');
         expect(chips[2].label).toContain('9 osób');
         expect(chips[2].label).toContain('Dodaj swoją reakcję');
+        await expect(strip(page, SEEDED_MESSAGE).locator('.chat-reaction-details')).toHaveCount(0);
 
         // The add control is LAST
         expect(rendered[rendered.length - 1].cls).toContain('chat-reaction-add');

@@ -150,4 +150,11 @@ router.post('/api/wiadomosci/groups/:id/messages/:messageId/reactions', requireA
     } catch (err) { fail(err, res); }
 });
 
+router.get('/api/wiadomosci/groups/:id/messages/:messageId/reactions', requireAuth, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        res.json(await getChatGroups().reactionParticipants(req.session.userId, req.params.id, req.params.messageId));
+    } catch (err) { fail(err, res); }
+});
+
 module.exports = router;

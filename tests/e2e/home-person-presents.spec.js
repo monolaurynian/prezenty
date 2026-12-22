@@ -61,6 +61,12 @@ test.describe('cumulative progress in settings', () => {
         await page.goto('/');
         await expect(page.locator('#cumulativeProgressSection')).toHaveCount(0);
         await page.goto('/ustawienia');
+        const progressFollowsProfile = await page.evaluate(() => {
+            const profile = document.getElementById('profileSection');
+            const progress = document.getElementById('cumulativeProgressSection');
+            return Boolean(profile.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING);
+        });
+        expect(progressFollowsProfile).toBe(true);
 
         await expect(page.locator('#reservedStats')).toHaveText('25%');
         await expect(page.locator('#boughtStats')).toHaveText('38%');

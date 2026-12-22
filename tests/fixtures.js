@@ -3,13 +3,12 @@
  * Shared test fixtures. Every spec imports { test, expect } from here rather
  * than from '@playwright/test' directly, so it automatically gets:
  *   - baseURL pointing at the demo server global-setup booted,
- *   - the CDN read-through cache (Bootstrap / icon fonts),
+ *   - locally served Bootstrap and icon fonts,
  *   - uncaught page errors collected and failed on,
  *   - the pre-authenticated session from tests/.auth/demo.json (via config).
  */
 
 const base = require('@playwright/test');
-const { installCdnCache, cdnGuardMessage } = require('./helpers/cdn-cache');
 
 const test = base.test.extend({
     // The port is only known at runtime, so the authoritative baseURL is the
@@ -27,18 +26,6 @@ const test = base.test.extend({
     // Page errors a spec is willing to tolerate, as regex sources.
     // Override per-file with test.use({ ignorePageErrors: ['foo'] }).
     ignorePageErrors: [[], { option: true }],
-
-    context: async ({ context }, use, testInfo) => {
-        const cdn = await installCdnCache(context);
-        await use(context);
-        const msg = cdnGuardMessage(cdn);
-        if (msg && testInfo.status === 'failed') {
-            // Surface the real cause next to the assertion failure.
-            console.error('[e2e] ' + msg);
-        } else if (msg) {
-            throw new Error(msg);
-        }
-    },
 
     /** Uncaught exceptions thrown by page scripts. */
     pageErrors: async ({}, use) => {

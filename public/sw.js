@@ -1,13 +1,29 @@
-const CACHE_NAME = 'prezenty-v189';
+const CACHE_NAME = 'prezenty-v190';
 const urlsToCache = [
   '/manifest.json',
+  '/vendor/bootstrap/css/bootstrap.min.css',
+  '/vendor/bootstrap/js/bootstrap.bundle.min.js',
+  '/vendor/fontawesome/css/all.min.css',
+  '/vendor/fontawesome/webfonts/fa-brands-400.ttf',
+  '/vendor/fontawesome/webfonts/fa-brands-400.woff2',
+  '/vendor/fontawesome/webfonts/fa-regular-400.ttf',
+  '/vendor/fontawesome/webfonts/fa-regular-400.woff2',
+  '/vendor/fontawesome/webfonts/fa-solid-900.ttf',
+  '/vendor/fontawesome/webfonts/fa-solid-900.woff2',
+  '/vendor/fontawesome/webfonts/fa-v4compatibility.ttf',
+  '/vendor/fontawesome/webfonts/fa-v4compatibility.woff2',
+  '/vendor/remixicon/fonts/remixicon.css',
+  '/vendor/remixicon/fonts/remixicon.eot',
+  '/vendor/remixicon/fonts/remixicon.woff',
+  '/vendor/remixicon/fonts/remixicon.woff2',
+  '/vendor/remixicon/fonts/remixicon.ttf',
   '/pluralize-pl.js',
   '/notification-text.js',
   '/escape-html.js',
-  '/chat-reactions.css?v=9',
+  '/chat-reactions.css?v=10',
   '/gif-message.js?v=5',
   '/gif-klipy.js?v=7',
-  '/chat-reactions.js?v=8',
+  '/chat-reactions.js?v=9',
   '/chat-photos.js?v=1',
   '/chat-groups-page.js?v=2',
   '/emoji-data.js?v=1',
@@ -48,7 +64,7 @@ const urlsToCache = [
   '/csat-popup.css?v=2',
   '/delete-present-modal.js?v=1',
   '/delete-present-modal.css?v=1',
-  '/wiadomosci-page.css?v=8',
+  '/wiadomosci-page.css?v=9',
   '/chat-polls.js?v=2',
   '/wiadomosci-page.js?v=20',
   '/osoby-page.css?v=1',
@@ -64,10 +80,7 @@ const urlsToCache = [
   '/rezerwacje-page.css?v=1',
   '/rezerwacje-page.js?v=1',
   '/index-page-pwa.js?v=1',
-  '/index-page.js?v=1',
-  'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css',
-  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css',
-  'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js'
+  '/index-page.js?v=1'
 ];
 
 self.addEventListener('install', function(event) {

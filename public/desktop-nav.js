@@ -9,7 +9,7 @@
     if (!document.querySelector('link[href*="remixicon"]')) {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css';
+        link.href = '/vendor/remixicon/fonts/remixicon.css';
         document.head.appendChild(link);
     }
 

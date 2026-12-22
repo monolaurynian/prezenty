@@ -28,6 +28,7 @@ test.describe('repository hygiene', () => {
             fs.closeSync(fd);
             return head[0] === 0xEF && head[1] === 0xBB && head[2] === 0xBF;
         });
+
         expect(offenders, 'files that start with a BOM (re-save as UTF-8 without BOM)').toEqual([]);
     });
 
@@ -36,5 +37,21 @@ test.describe('repository hygiene', () => {
         expect(scripts.length).toBeGreaterThan(0);
         const offenders = scripts.filter(file => fs.readFileSync(path.join(ROOT, file)).includes(13));
         expect(offenders, 'files with CR characters').toEqual([]);
+    });
+
+    test('UI libraries are loaded from local vendor assets', () => {
+        const publicFiles = tracked.filter(file => /^public\/.*\.(html|js|css)$/.test(file));
+        const externalAssets = publicFiles.filter(file =>
+            /https:\/\/(?:cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\//.test(
+                fs.readFileSync(path.join(ROOT, file), 'utf8')
+            )
+        );
+        expect(externalAssets).toEqual([]);
+        [
+            'public/vendor/bootstrap/css/bootstrap.min.css',
+            'public/vendor/bootstrap/js/bootstrap.bundle.min.js',
+            'public/vendor/fontawesome/css/all.min.css',
+            'public/vendor/remixicon/fonts/remixicon.css'
+        ].forEach(file => expect(fs.existsSync(path.join(ROOT, file)), file).toBe(true));
     });
 });

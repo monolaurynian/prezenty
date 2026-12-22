@@ -84,6 +84,27 @@
     font-variant-numeric: tabular-nums;
 }
 
+.chat-reaction-details {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    padding: 0;
+    border: 1px solid #868F99;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #4a5568;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.chat-reaction-details:hover {
+    background: #f8f9fa;
+}
+
 /* The current user's own reaction, in the chat's own purple accent
    (#7B1FA2, the from-me bubble / btn-anon colour).
    #4A148C on #F3E5F5 measures 9.87:1 and the #7B1FA2 border 6.84:1 -
@@ -208,9 +229,15 @@
 }
 
 .chat-reaction-chip:focus-visible,
+.chat-reaction-details:focus-visible,
 .chat-reaction-add:focus-visible,
 .reaction-sheet-btn:focus-visible,
 #reactionSheetClose:focus-visible {
+    outline: 2px solid #1E88E5;
+    outline-offset: 2px;
+}
+
+.chat-reaction-details:focus-visible {
     outline: 2px solid #1E88E5;
     outline-offset: 2px;
 }
@@ -320,6 +347,93 @@
 
 #reactionSheetClose:hover {
     background: rgba(0, 0, 0, 0.1);
+}
+
+#reactionDetailsDialog {
+    width: min(360px, calc(100vw - 32px));
+    max-height: min(70vh, 560px);
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    color: #2d3748;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+}
+
+#reactionDetailsDialog::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.reaction-details-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.reaction-details-header h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+#reactionDetailsClose {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.05);
+    color: #2d3748;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+#reactionDetailsClose:hover {
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.reaction-details-content {
+    max-height: min(60vh, 480px);
+    padding: 8px 16px 16px;
+    overflow-y: auto;
+}
+
+.reaction-details-group {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    padding: 8px 0;
+    border-bottom: 1px solid #edf2f7;
+}
+
+.reaction-details-group:last-child {
+    border-bottom: 0;
+}
+
+.reaction-details-group h3 {
+    margin: 2px 0 0;
+    font-size: 20px;
+}
+
+.reaction-details-group ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.reaction-details-group li {
+    padding: 5px 0;
+    overflow-wrap: anywhere;
+}
+
+.reaction-details-empty {
+    margin: 8px 0 0;
+    color: #4a5568;
 }
 
 .reaction-sheet-grid {

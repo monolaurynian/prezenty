@@ -102,6 +102,22 @@ test.describe('lib/chat-groups: who can see what', () => {
         await reject(groups.toggleReaction(3, id, 1, '👍'), 'not_found');
     });
 
+    test('reaction participants are shown only for messages the member can see', async () => {
+        const { groups } = fresh();
+        const { id } = await groups.create(1, { name: 'Kto zareagował', memberIds: [2] }, NOW);
+        const message = await groups.send(1, id, 'Pomysł', NOW + 1000);
+        await groups.toggleReaction(1, id, message.id, '👍');
+        await groups.toggleReaction(2, id, message.id, '👍');
+        expect(await groups.reactionParticipants(1, id, message.id)).toEqual({
+            messageId: message.id,
+            reactions: [{ emoji: '👍', names: ['Mati', 'Janek'] }]
+        });
+
+        await groups.addMembers(1, id, [3], NOW + 2000);
+        await reject(groups.reactionParticipants(3, id, message.id), 'not_found');
+        await reject(groups.reactionParticipants(4, id, message.id), 'not_found');
+    });
+
     test('unread counts: not for your own messages, cleared by opening', async () => {
         const { groups } = fresh();
         const { id } = await groups.create(1, { name: 'Rodzina', memberIds: [2, 3] }, NOW);
@@ -272,6 +288,9 @@ test.describe('named groups API', () => {
 
         const reaction = await (await request.post('/api/wiadomosci/groups/' + id + '/messages/' + messageId + '/reactions', { data: { emoji: '👍' } })).json();
         expect(reaction).toMatchObject({ success: true, action: 'added', reactions: [{ emoji: '👍', count: 1, mine: true }] });
+        const participants = await request.get('/api/wiadomosci/groups/' + id + '/messages/' + messageId + '/reactions');
+        expect(participants.headers()['cache-control']).toContain('no-store');
+        expect(await participants.json()).toEqual({ messageId, reactions: [{ emoji: '👍', names: ['demo'] }] });
         expect((await request.post('/api/wiadomosci/groups/' + id + '/messages/' + messageId + '/reactions', { data: { emoji: 'x' } })).status()).toBe(400);
         expect((await request.post('/api/wiadomosci/groups/' + id + '/messages/abc/reactions', { data: { emoji: '👍' } })).status()).toBe(400);
 
@@ -285,6 +304,7 @@ test.describe('named groups API', () => {
     test('a group that does not exist, or a malformed id, is a 404 (never an error page)', async ({ request }) => {
         for (const id of ['g999999', 'x', '1;2', 'g']) expect((await request.get('/api/wiadomosci/groups/' + id)).status()).toBe(404);
         expect((await request.post('/api/wiadomosci/groups/g999999/messages', { data: { body: 'hej' } })).status()).toBe(404);
+        expect((await request.get('/api/wiadomosci/groups/g999999/messages/1/reactions')).status()).toBe(404);
     });
 
     test('signed out: 401 everywhere', async ({ playwright, baseURL }) => {
@@ -292,6 +312,7 @@ test.describe('named groups API', () => {
         expect((await anonymous.get('/api/wiadomosci/groups/g1')).status()).toBe(401);
         expect((await anonymous.post('/api/wiadomosci/groups', { data: { name: 'x', memberIds: [2] } })).status()).toBe(401);
         expect((await anonymous.post('/api/wiadomosci/groups/g1/messages', { data: { body: 'x' } })).status()).toBe(401);
+        expect((await anonymous.get('/api/wiadomosci/groups/g1/messages/1/reactions')).status()).toBe(401);
         expect((await anonymous.delete('/api/wiadomosci/groups/g1/members/1')).status()).toBe(401);
         await anonymous.dispose();
     });
@@ -455,6 +476,33 @@ test.describe('named groups on /wiadomosci', () => {
         await expect.poll(() => posts).toEqual([{ emoji: '👍' }]);
     });
 
+    test('named-group reaction details show the people who reacted', async ({ page }) => {
+        await mockGroup(page, {
+            group: { id: 'g77', name: 'Reakcje', role: 'member', muted: false, memberCount: 2 },
+            members: [person(1, 'Ja', 'member', true), person(2, 'Ola', 'member')],
+            messages: [Object.assign(message(41, 2, 'Ola', 'Reaguj na mnie'), {
+                reactions: [{ emoji: '👍', count: 2, mine: true }]
+            })]
+        });
+        await page.route('**/api/wiadomosci/groups/g77/messages/41/reactions', route =>
+            route.request().method() === 'GET'
+                ? route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ messageId: 41, reactions: [{ emoji: '👍', names: ['Ja', 'Ola'] }] })
+                })
+                : route.continue()
+        );
+        await page.goto('/wiadomosci?rozmowa=g77');
+        const details = page.locator('.chat-reaction-details');
+        await expect(details).toBeVisible();
+        await details.click();
+        const dialog = page.getByRole('dialog', { name: 'Kto zareagował' });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByText('Ja')).toBeVisible();
+        await expect(dialog.getByText('Ola')).toBeVisible();
+    });
+
     test('fits a 320px phone', async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 640 });
         await mockGroup(page, {
@@ -463,7 +511,10 @@ test.describe('named groups on /wiadomosci', () => {
             messages: [message(1, 2, 'Osoba z bardzo długim imieniem i nazwiskiem', 'Nieprzewidywalnieskomplikowanasuperniespodziankaurodzinowa')]
         });
         await page.goto('/wiadomosci?rozmowa=g77');
-        await expect(page.locator('#chatMessages .chat-sender')).toBeVisible();
+        const sender = page.locator('#chatMessages .chat-sender');
+        await expect(sender).toBeVisible();
+        const senderGap = await sender.evaluate(element => parseFloat(getComputedStyle(element).marginBottom));
+        expect(senderGap).toBeGreaterThan(0);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow).toBeLessThanOrEqual(0);
     });

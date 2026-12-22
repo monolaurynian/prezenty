@@ -403,7 +403,7 @@
         }
 
         /* ===== Named group chats (chat-groups-page.js) ===== */
-        .chat-sender { align-self: flex-start; margin: 4px 0 -2px 6px; font-size: 12px; font-weight: 700; color: #4a5568; }
+        .chat-sender { align-self: flex-start; margin: 4px 0 2px 6px; font-size: 12px; font-weight: 700; color: #4a5568; }
         .thread-row.thread-row--named .thread-who i { color: #7B1FA2; margin-right: 4px; }
         .thread-muted { color: #6b7280 !important; margin-left: 6px; font-size: 12px; }
         .group-title-count { margin-left: 8px; font-weight: 400; font-size: 12px; color: #4a5568; white-space: nowrap; }

@@ -248,8 +248,12 @@
     const inFlight = new Set();  // 'messageId|emoji' - debounces rapid taps
     let boxBound = false;
     let sheetBound = false;
+    let detailsBound = false;
     let sheetMessageId = null;
     let focusBeforeSheet = null;
+    let detailsMessageId = null;
+    let detailsScope = null;
+    let detailsFocusBefore = null;
     let picker = null; // full emoji picker, created lazily on first "+" tap
 
     // The chat page already has these; local fallbacks keep the strip
@@ -382,7 +386,22 @@
         const id = parseMessageId(message && message.id);
         if (id === null) return '';
         const list = state.get(id) || [];
-        return list.map(item => chipHtml(id, item)).join('') + addButtonHtml(id);
+        return list.map(item => chipHtml(id, item) + detailsButtonHtml(id, item)).join('') + addButtonHtml(id);
+    }
+
+    function isNamedGroupScope() {
+        return /^g\d{1,9}$/.test(scope);
+    }
+
+    function detailsButtonHtml(messageId, item) {
+        if (!isNamedGroupScope()) return '';
+        return '<button type="button" class="chat-reaction-details"'
+            + ' data-message-id="' + escAttr(messageId) + '"'
+            + ' data-emoji="' + escAttr(item.emoji) + '"'
+            + ' aria-label="Pokaż, kto zareagował ' + escAttr(item.emoji) + '"'
+            + ' title="Pokaż, kto zareagował">'
+            + '<i class="ri-group-line" aria-hidden="true"></i>'
+            + '</button>';
     }
 
     // First chip in the strip that sorts AFTER `emoji`, so a new chip can
@@ -411,8 +430,11 @@
                 const item = missing.get(emoji);
                 if (item) {
                     applyChip(button, item);
+                    syncDetailsButton(button, item);
                     missing.delete(emoji); // what is left needs creating
                 } else {
+                    const details = button.nextElementSibling;
+                    if (details && details.classList.contains('chat-reaction-details')) details.remove();
                     button.remove();
                 }
             });
@@ -428,18 +450,34 @@
         // `missing` is still in allowlist order (it was built from the
         // sorted list), so inserting in iteration order keeps chip order
         missing.forEach(item => {
-            container.insertBefore(chipEl(id, item), nextChipAfter(container, item.emoji) || add);
+            const chip = chipEl(id, item);
+            container.insertBefore(chip, nextChipAfter(container, item.emoji) || add);
+            syncDetailsButton(chip, item);
         });
+    }
+
+    function syncDetailsButton(chip, item) {
+        const existing = chip.nextElementSibling &&
+            chip.nextElementSibling.classList.contains('chat-reaction-details')
+            ? chip.nextElementSibling : null;
+        if (!isNamedGroupScope()) {
+            if (existing) existing.remove();
+            return;
+        }
+        const button = existing || fromHtml(detailsButtonHtml(chip.getAttribute('data-message-id'), item));
+        button.setAttribute('data-emoji', item.emoji);
+        button.setAttribute('aria-label', 'Pokaż, kto zareagował ' + item.emoji);
+        if (!existing) chip.after(button);
     }
 
     // Repaints the chip strips in place - no message re-render, so the
     // scroll position and link previews survive.
     function refreshStrips() {
         const active = document.activeElement;
-        const activeChip = active && active.closest
-            ? active.closest('.chat-reaction-chip')
+        const activeControl = active && active.closest
+            ? active.closest('.chat-reaction-chip, .chat-reaction-details')
             : null;
-        const activeStrip = activeChip ? activeChip.closest('[data-reactions-for]') : null;
+        const activeStrip = activeControl ? activeControl.closest('[data-reactions-for]') : null;
 
         document.querySelectorAll('[data-reactions-for]').forEach(container => {
             const id = parseMessageId(container.getAttribute('data-reactions-for'));
@@ -451,7 +489,7 @@
         // just un-reacted from (count hit zero). There is no equivalent
         // chip to return to, so focus moves to the add button of the same
         // message rather than falling back to <body>.
-        if (activeChip && !document.contains(activeChip) && activeStrip && document.contains(activeStrip)) {
+        if (activeControl && !document.contains(activeControl) && activeStrip && document.contains(activeStrip)) {
             const fallback = activeStrip.querySelector('.chat-reaction-add');
             if (fallback && typeof fallback.focus === 'function') fallback.focus();
         }
@@ -483,12 +521,110 @@
     // Named group chats ('g12', see lib/chat-groups.js) have their own id space per group too.
     let scope = 'thread';
     function setScope(next) {
+        const previous = scope;
         scope = next === 'group' ? 'group' : (/^g\d{1,9}$/.test(String(next)) ? String(next) : 'thread');
+        const dialog = detailsDialog();
+        if (previous !== scope && dialog && dialog.open) closeDetails();
     }
     function reactionsUrl(id) {
         if (scope === 'group') return '/api/wiadomosci/group/messages/' + id + '/reactions';
         if (scope !== 'thread') return '/api/wiadomosci/groups/' + scope + '/messages/' + id + '/reactions';
         return '/api/wiadomosci/messages/' + id + '/reactions';
+    }
+
+    function detailsDialog() {
+        return document.getElementById('reactionDetailsDialog');
+    }
+
+    function renderReactionDetails(data) {
+        const content = document.getElementById('reactionDetailsContent');
+        if (!content) return;
+        content.textContent = '';
+        const reactions = Array.isArray(data && data.reactions) ? data.reactions : [];
+        if (!reactions.length) {
+            const empty = document.createElement('p');
+            empty.className = 'reaction-details-empty';
+            empty.textContent = 'Brak reakcji.';
+            content.appendChild(empty);
+            return;
+        }
+        reactions.forEach(reaction => {
+            if (!reaction || typeof reaction.emoji !== 'string' || !Array.isArray(reaction.names)) return;
+            const section = document.createElement('section');
+            section.className = 'reaction-details-group';
+            const heading = document.createElement('h3');
+            heading.textContent = reaction.emoji;
+            section.appendChild(heading);
+            const list = document.createElement('ul');
+            reaction.names.forEach(name => {
+                if (typeof name !== 'string') return;
+                const person = document.createElement('li');
+                person.textContent = name;
+                list.appendChild(person);
+            });
+            section.appendChild(list);
+            content.appendChild(section);
+        });
+    }
+
+    function openDetails(button) {
+        if (!isNamedGroupScope()) return;
+        const id = parseMessageId(button.getAttribute('data-message-id'));
+        const dialog = detailsDialog();
+        const content = document.getElementById('reactionDetailsContent');
+        if (id === null || !dialog || !content) return;
+        detailsMessageId = id;
+        detailsScope = scope;
+        detailsFocusBefore = button;
+        content.textContent = 'Ładowanie…';
+        dialog.showModal();
+        const close = document.getElementById('reactionDetailsClose');
+        if (close) close.focus();
+        fetch('/api/wiadomosci/groups/' + encodeURIComponent(detailsScope) + '/messages/' + id + '/reactions', {
+            credentials: 'same-origin',
+            cache: 'no-store'
+        })
+            .then(response => {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.json();
+            })
+            .then(data => {
+                if (detailsMessageId !== id || detailsScope !== scope || !dialog.open) return;
+                renderReactionDetails(data);
+            })
+            .catch(() => {
+                if (detailsMessageId === id && dialog.open) {
+                    closeDetails();
+                    toastError('Nie udało się załadować reakcji');
+                }
+            });
+    }
+
+    function closeDetails() {
+        const dialog = detailsDialog();
+        if (dialog && dialog.open) dialog.close();
+    }
+
+    function bindDetails() {
+        if (detailsBound) return;
+        const dialog = detailsDialog();
+        const close = document.getElementById('reactionDetailsClose');
+        if (!dialog || !close) return;
+        close.addEventListener('click', closeDetails);
+        dialog.addEventListener('close', () => {
+            const messageId = detailsMessageId;
+            detailsMessageId = null;
+            detailsScope = null;
+            let target = detailsFocusBefore;
+            if (!target || !document.contains(target)) {
+                target = messageId === null ? null : document.querySelector(
+                    '[data-reactions-for="' + messageId + '"] .chat-reaction-add'
+                );
+            }
+            detailsFocusBefore = null;
+            if (target && typeof target.focus === 'function') target.focus();
+        });
+        detailsBound = true;
     }
 
     function toggle(messageId, emoji) {
@@ -735,6 +871,7 @@
         state.clear();
         inFlight.clear();
         if (sheetMessageId !== null) closeSheet();
+        if (detailsMessageId !== null) closeDetails();
     }
 
     function bindMessagesBox() {
@@ -743,6 +880,11 @@
         if (!box) return;
         box.addEventListener('click', (e) => {
             if (!(e.target instanceof Element)) return;
+            const details = e.target.closest('.chat-reaction-details');
+            if (details) {
+                openDetails(details);
+                return;
+            }
             const chip = e.target.closest('.chat-reaction-chip');
             if (chip) {
                 toggle(chip.getAttribute('data-message-id'), chip.getAttribute('data-emoji'));
@@ -806,6 +948,7 @@
     function init() {
         bindMessagesBox();
         bindSheet();
+        bindDetails();
     }
 
     if (document.readyState === 'loading') {

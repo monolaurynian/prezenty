@@ -110,8 +110,9 @@ test('something holds', async ({ page }) => {
 
 Rules of the house:
 
-- Import from `../fixtures`. That gives you the running server's `baseURL`, the
-  CDN cache, and an automatic failure if the page throws an uncaught error.
+- Import from `../fixtures`. That gives you the running server's `baseURL` and
+  an automatic failure if the page throws an uncaught error. UI libraries are
+  served from `public/vendor/`, so tests need no external CDN access.
 - Use `openPage` / `setViewport` from `helpers/pages.js`. They wait for the
   page's content AND for layout to stop moving. Measuring too early is not
   theoretical: for ~0.5s after a resize the chat page lays `.container` out at
@@ -188,16 +189,11 @@ All of it is defined in `lib/demo-data.js` and read only from `if (DEMO_MODE)` b
 Add fixtures there rather than in a test, and append - do not renumber existing
 ids, other demo branches read them.
 
-## The CDN cache
+## Local UI assets
 
-Every page loads Bootstrap from `cdn.jsdelivr.net` and icon fonts from
-`cdnjs.cloudflare.com`. Blocking them would change layout and invalidate every
-width measurement, so the first run fetches them and writes them through to
-`tests/.cache/cdn/`; later runs are served from disk and need no internet. If
-the cache is empty and the CDNs are unreachable, the suite fails with
-`CDN unreachable and not cached` instead of a confusing layout failure.
-`tests/.cache/` is gitignored, so the very first run on a new checkout or
-worktree needs internet; copying that folder from another checkout avoids it.
+Bootstrap, Font Awesome, and Remix Icon are vendored under `public/vendor/`
+with their license files. Pages load these local copies, so app rendering and
+browser tests do not depend on third-party CDN availability.
 
 ## Honest limits - what this suite can NOT tell you
 
@@ -215,8 +211,8 @@ worktree needs internet; copying that folder from another checkout avoids it.
 - **One engine.** Edge/Chromium only. No WebKit, no Firefox, no real
   iOS/Android, no on-screen keyboard, so `visualViewport` behaviour stays
   unverified here.
-- **No visual baselines.** Two font CDNs make pixel diffs flaky; everything is
-  asserted on measured geometry and computed style instead.
+- **No visual baselines.** Everything is asserted on measured geometry and
+  computed style instead.
 - **Contrast is computed**, not perceived. Full WCAG conformance still requires
   manual testing with assistive technology and expert review.
 - **The add-present composer and the dock** are covered by the
