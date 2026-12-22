@@ -52,7 +52,7 @@ async function mockHome(page) {
 }
 
 test.describe('home: a name opens all that person\'s presents', () => {
-    test('cumulative progress shows percentages in two side-by-side charts', async ({ page }) => {
+    test('cumulative progress shows side-by-side rings with reservations first', async ({ page }) => {
         await page.route('**/api/leaderboard', route => route.fulfill({
             status: 200, contentType: 'application/json',
             body: JSON.stringify({ users: [], cumulativeStats: { totalPresents: 8, boughtPresents: 3, reservedPresents: 2 } })
@@ -60,15 +60,20 @@ test.describe('home: a name opens all that person\'s presents', () => {
         await mockHome(page);
         await page.goto('/');
 
-        await expect(page.locator('#boughtStats')).toHaveText('38%');
         await expect(page.locator('#reservedStats')).toHaveText('25%');
-        await expect(page.locator('.cumulative-progress-track').nth(0)).toHaveAttribute('aria-valuenow', '38');
-        await expect(page.locator('.cumulative-progress-track').nth(1)).toHaveAttribute('aria-valuenow', '25');
+        await expect(page.locator('#boughtStats')).toHaveText('38%');
+        await expect(page.locator('#reservedProgressBar')).toHaveAttribute('aria-valuenow', '25');
+        await expect(page.locator('#boughtProgressBar')).toHaveAttribute('aria-valuenow', '38');
+        expect(await page.locator('#reservedProgressRing').evaluate(el => el.style.strokeDashoffset)).toBe('75');
+        expect(await page.locator('#boughtProgressRing').evaluate(el => el.style.strokeDashoffset)).toBe('62');
 
-        const bought = await page.locator('#boughtProgressBar').boundingBox();
         const reserved = await page.locator('#reservedProgressBar').boundingBox();
-        expect(bought.x).toBeLessThan(reserved.x);
-        expect(Math.abs(bought.y - reserved.y)).toBeLessThan(1);
+        const bought = await page.locator('#boughtProgressBar').boundingBox();
+        const charts = page.locator('.cumulative-progress-card');
+        await expect(charts.nth(0)).toContainText('Zarezerwowane prezenty');
+        await expect(charts.nth(1)).toContainText('Kupione prezenty');
+        expect(reserved.x).toBeLessThan(bought.x);
+        expect(Math.abs(reserved.y - bought.y)).toBeLessThan(1);
     });
 
     test('every present of the person, grouped by status, nobody named', async ({ page }) => {

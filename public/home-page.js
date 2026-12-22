@@ -43,15 +43,13 @@
                 ? Math.min(100, Math.max(0, Math.round((totalReserved / totalPresents) * 100)))
                 : 0;
 
-            document.getElementById('boughtStats').textContent = `${boughtPercent}%`;
-            const boughtProgressBar = document.getElementById('boughtProgressBar');
-            boughtProgressBar.style.width = `${boughtPercent}%`;
-            boughtProgressBar.parentElement.setAttribute('aria-valuenow', boughtPercent);
-
             document.getElementById('reservedStats').textContent = `${reservedPercent}%`;
-            const reservedProgressBar = document.getElementById('reservedProgressBar');
-            reservedProgressBar.style.width = `${reservedPercent}%`;
-            reservedProgressBar.parentElement.setAttribute('aria-valuenow', reservedPercent);
+            document.getElementById('reservedProgressRing').style.strokeDashoffset = `${100 - reservedPercent}`;
+            document.getElementById('reservedProgressBar').setAttribute('aria-valuenow', reservedPercent);
+
+            document.getElementById('boughtStats').textContent = `${boughtPercent}%`;
+            document.getElementById('boughtProgressRing').style.strokeDashoffset = `${100 - boughtPercent}`;
+            document.getElementById('boughtProgressBar').setAttribute('aria-valuenow', boughtPercent);
         }
 
         // Profile card removed from homepage - this now renders the small

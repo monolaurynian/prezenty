@@ -82,45 +82,63 @@
         }
 
         .cumulative-progress-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
             min-width: 0;
-            padding: 16px;
+            min-height: 250px;
+            padding: 20px 16px;
             border-radius: 14px;
             background: rgba(255, 255, 255, 0.62);
             border: 1px solid rgba(45, 55, 72, 0.08);
         }
 
-        .cumulative-progress-heading {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 8px;
-            margin-bottom: 12px;
+        .cumulative-progress-track {
+            position: relative;
+            width: min(100%, 152px);
+            aspect-ratio: 1;
         }
 
-        .cumulative-progress-label {
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-            min-width: 0;
-            color: #2d3748;
-            font-weight: 600;
-            font-size: 15px;
+        .cumulative-progress-ring {
+            display: block;
+            width: 100%;
+            height: 100%;
         }
 
-        .cumulative-progress-label i {
-            flex-shrink: 0;
-            margin-top: 3px;
-            color: #43A047;
+        .cumulative-progress-ring-track,
+        .cumulative-progress-ring-fill {
+            fill: none;
+            stroke-width: 11;
         }
 
-        .cumulative-progress-card:nth-child(2) .cumulative-progress-label i {
-            color: #EF6C00;
+        .cumulative-progress-ring-track {
+            stroke: #e4e6e9;
+        }
+
+        .cumulative-progress-ring-fill {
+            stroke-dasharray: 100 100;
+            stroke-dashoffset: 100;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.6s ease;
+        }
+
+        .cumulative-progress-ring-fill-bought {
+            stroke: #43A047;
+        }
+
+        .cumulative-progress-ring-fill-reserved {
+            stroke: #EF6C00;
         }
 
         .cumulative-progress-value {
-            flex-shrink: 0;
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
             color: #43A047;
-            font-size: 16px;
+            font-size: 30px;
             font-weight: 700;
         }
 
@@ -128,25 +146,27 @@
             color: #EF6C00;
         }
 
-        .cumulative-progress-track {
-            height: 14px;
-            overflow: hidden;
-            border-radius: 10px;
-            background: #e4e6e9;
+        .cumulative-progress-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: #2d3748;
+            font-weight: 600;
+            font-size: 15px;
+            text-align: center;
         }
 
-        .cumulative-progress-fill {
-            height: 100%;
-            width: 0%;
-            transition: width 0.5s ease;
+        .cumulative-progress-label i {
+            flex-shrink: 0;
         }
 
-        .cumulative-progress-fill-bought {
-            background: linear-gradient(90deg, #4CAF50, #45a049);
+        .cumulative-progress-label-bought i {
+            color: #43A047;
         }
 
-        .cumulative-progress-fill-reserved {
-            background: linear-gradient(90deg, #FF9800, #F57C00);
+        .cumulative-progress-label-reserved i {
+            color: #EF6C00;
         }
 
         /* Inner rounded cards (accordions) must not hug the container's
