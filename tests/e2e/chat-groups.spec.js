@@ -481,7 +481,10 @@ test.describe('named groups on /wiadomosci', () => {
             group: { id: 'g77', name: 'Reakcje', role: 'member', muted: false, memberCount: 2 },
             members: [person(1, 'Ja', 'member', true), person(2, 'Ola', 'member')],
             messages: [Object.assign(message(41, 2, 'Ola', 'Reaguj na mnie'), {
-                reactions: [{ emoji: '👍', count: 2, mine: true }]
+                reactions: [
+                    { emoji: '👍', count: 2, mine: true },
+                    { emoji: '❤️', count: 1, mine: false }
+                ]
             })]
         });
         await page.route('**/api/wiadomosci/groups/g77/messages/41/reactions', route =>
@@ -489,18 +492,24 @@ test.describe('named groups on /wiadomosci', () => {
                 ? route.fulfill({
                     status: 200,
                     contentType: 'application/json',
-                    body: JSON.stringify({ messageId: 41, reactions: [{ emoji: '👍', names: ['Ja', 'Ola'] }] })
+                    body: JSON.stringify({ messageId: 41, reactions: [
+                        { emoji: '👍', names: ['Ja', 'Ola'] },
+                        { emoji: '❤️', names: ['Ola'] }
+                    ] })
                 })
                 : route.continue()
         );
         await page.goto('/wiadomosci?rozmowa=g77');
         const details = page.locator('.chat-reaction-details');
+        await expect(details).toHaveCount(1);
         await expect(details).toBeVisible();
+        await expect(details).toHaveCSS('order', '-1');
+        await expect(page.locator('.chat-reactions[data-reactions-for="41"] > .chat-reaction-details + .chat-reaction-add')).toHaveCount(1);
         await details.click();
         const dialog = page.getByRole('dialog', { name: 'Kto zareagował' });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByText('Ja')).toBeVisible();
-        await expect(dialog.getByText('Ola')).toBeVisible();
+        await expect(dialog.getByText('Ola')).toHaveCount(2);
     });
 
     test('fits a 320px phone', async ({ page }) => {

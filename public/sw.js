@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prezenty-v190';
+const CACHE_NAME = 'prezenty-v191';
 const urlsToCache = [
   '/manifest.json',
   '/vendor/bootstrap/css/bootstrap.min.css',
@@ -20,10 +20,10 @@ const urlsToCache = [
   '/pluralize-pl.js',
   '/notification-text.js',
   '/escape-html.js',
-  '/chat-reactions.css?v=10',
+  '/chat-reactions.css?v=11',
   '/gif-message.js?v=5',
   '/gif-klipy.js?v=7',
-  '/chat-reactions.js?v=9',
+  '/chat-reactions.js?v=10',
   '/chat-photos.js?v=1',
   '/chat-groups-page.js?v=2',
   '/emoji-data.js?v=1',

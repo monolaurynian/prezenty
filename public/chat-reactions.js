@@ -386,19 +386,20 @@
         const id = parseMessageId(message && message.id);
         if (id === null) return '';
         const list = state.get(id) || [];
-        return list.map(item => chipHtml(id, item) + detailsButtonHtml(id, item)).join('') + addButtonHtml(id);
+        return list.map(item => chipHtml(id, item)).join('')
+            + (list.length ? detailsButtonHtml(id) : '')
+            + addButtonHtml(id);
     }
 
     function isNamedGroupScope() {
         return /^g\d{1,9}$/.test(scope);
     }
 
-    function detailsButtonHtml(messageId, item) {
+    function detailsButtonHtml(messageId) {
         if (!isNamedGroupScope()) return '';
         return '<button type="button" class="chat-reaction-details"'
             + ' data-message-id="' + escAttr(messageId) + '"'
-            + ' data-emoji="' + escAttr(item.emoji) + '"'
-            + ' aria-label="Pokaż, kto zareagował ' + escAttr(item.emoji) + '"'
+            + ' aria-label="Pokaż, kto zareagował"'
             + ' title="Pokaż, kto zareagował">'
             + '<i class="ri-group-line" aria-hidden="true"></i>'
             + '</button>';
@@ -430,11 +431,8 @@
                 const item = missing.get(emoji);
                 if (item) {
                     applyChip(button, item);
-                    syncDetailsButton(button, item);
                     missing.delete(emoji); // what is left needs creating
                 } else {
-                    const details = button.nextElementSibling;
-                    if (details && details.classList.contains('chat-reaction-details')) details.remove();
                     button.remove();
                 }
             });
@@ -452,22 +450,21 @@
         missing.forEach(item => {
             const chip = chipEl(id, item);
             container.insertBefore(chip, nextChipAfter(container, item.emoji) || add);
-            syncDetailsButton(chip, item);
         });
+        syncDetailsButton(container, id, list.length > 0, add);
     }
 
-    function syncDetailsButton(chip, item) {
-        const existing = chip.nextElementSibling &&
-            chip.nextElementSibling.classList.contains('chat-reaction-details')
-            ? chip.nextElementSibling : null;
-        if (!isNamedGroupScope()) {
-            if (existing) existing.remove();
+    function syncDetailsButton(container, id, hasReactions, add) {
+        const buttons = Array.prototype.slice.call(container.querySelectorAll('.chat-reaction-details'));
+        let button = buttons.shift() || null;
+        buttons.forEach(duplicate => duplicate.remove());
+        if (!isNamedGroupScope() || !hasReactions) {
+            if (button) button.remove();
             return;
         }
-        const button = existing || fromHtml(detailsButtonHtml(chip.getAttribute('data-message-id'), item));
-        button.setAttribute('data-emoji', item.emoji);
-        button.setAttribute('aria-label', 'Pokaż, kto zareagował ' + item.emoji);
-        if (!existing) chip.after(button);
+        if (!button) button = fromHtml(detailsButtonHtml(id));
+        button.setAttribute('data-message-id', String(id));
+        if (button.nextElementSibling !== add) container.insertBefore(button, add);
     }
 
     // Repaints the chip strips in place - no message re-render, so the
