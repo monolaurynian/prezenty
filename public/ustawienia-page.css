@@ -45,7 +45,15 @@
     
 
         /* "Twoje urządzenia z powiadomieniami" (ustawienia-page.js, renderDevices) */
-        .device-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+        .device-accordion { border-top: 1px solid rgba(0, 0, 0, 0.12); }
+        .device-title {
+            min-height: 44px;
+            padding: 10px 0;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .device-list { padding-top: 4px; }
         .device-row {
             display: flex;
             align-items: center;

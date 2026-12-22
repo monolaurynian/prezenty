@@ -87,7 +87,7 @@ test.describe('Ustawienia: the devices list', () => {
         { id: 13, label: 'Safari / iPhone lub Mac', registeredAt: '2026-01-01T10:00:00.000Z', current: false }
     ];
 
-    async function open(page) {
+    async function open(page, expandAccordion = true) {
         const calls = [];
         await page.route('**/api/notifications/devices', route => route.fulfill({
             status: 200, contentType: 'application/json', body: JSON.stringify({ devices })
@@ -98,17 +98,27 @@ test.describe('Ustawienia: the devices list', () => {
         });
         await page.goto('/ustawienia');
         await expect(page.locator('#notifDevices .device-row')).toHaveCount(3);
+        if (expandAccordion) await page.locator('#notifDevices .device-title').click();
         return calls;
     }
 
     test('lists every device, marks this one, newest first', async ({ page }) => {
-        await open(page);
-        await expect(page.locator('#notifDevices .device-title')).toContainText('(3)');
+        await open(page, false);
+        const accordion = page.locator('#notifDevices details.device-accordion');
+        await expect(accordion).not.toHaveAttribute('open', '');
+        await expect(accordion.locator('.device-title')).toContainText('(3)');
+        await accordion.locator('.device-title').click();
         const rows = page.locator('#notifDevices .device-row');
+        await expect(rows.first()).toBeVisible();
         await expect(rows.nth(0)).toContainText('Chrome / Android');
         await expect(rows.nth(0).locator('.device-badge')).toHaveText('to urządzenie');
         await expect(page.locator('#notifDevices .device-badge')).toHaveCount(1);
         await expect(rows.nth(1)).toContainText('dodano');
+    });
+
+    test('settings links to the deployments status page', async ({ page }) => {
+        await page.goto('/ustawienia');
+        await expect(page.getByRole('link', { name: /Otwórz status wdrożeń/ })).toHaveAttribute('href', '/deploy');
     });
 
     test('removing one device asks first, then calls DELETE for that id', async ({ page }) => {

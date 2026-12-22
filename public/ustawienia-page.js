@@ -360,10 +360,15 @@
         function renderDevices(box, devices) {
             box.textContent = '';
             if (devices.length === 0) return;
-            const title = document.createElement('div');
+            const accordion = document.createElement('details');
+            accordion.className = 'device-accordion';
+            const title = document.createElement('summary');
             title.className = 'device-title';
             title.textContent = 'Twoje urządzenia z powiadomieniami (' + devices.length + ')';
-            box.appendChild(title);
+            const list = document.createElement('div');
+            list.className = 'device-list';
+            accordion.append(title, list);
+            box.appendChild(accordion);
             const current = devices.find(d => d.current);
             devices.forEach(device => {
                 const row = document.createElement('div');
@@ -394,7 +399,7 @@
                 remove.addEventListener('click', () => removeDevice(device, false));
                 row.appendChild(info);
                 row.appendChild(remove);
-                box.appendChild(row);
+                list.appendChild(row);
             });
             if (current && devices.length > 1) {
                 const others = document.createElement('button');
@@ -402,7 +407,7 @@
                 others.className = 'btn btn-light btn-sm fw-semibold device-others';
                 others.textContent = 'Usuń pozostałe urządzenia';
                 others.addEventListener('click', () => removeDevice(current, true));
-                box.appendChild(others);
+                list.appendChild(others);
             }
         }
 
